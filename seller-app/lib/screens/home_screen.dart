@@ -1,12 +1,12 @@
+import 'dart:convert';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:http/http.dart' as http;
-import 'dart:convert';
 import 'add_product_screen.dart';
 import 'orders_screen.dart';
-import 'main_screen.dart';
 import '../api_config.dart';
 
 
@@ -97,93 +97,38 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showSettingsDialog(BuildContext context) {
-    final TextEditingController urlController = TextEditingController(text: ApiConfig.baseUrl);
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('API Server Settings', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Enter the backend URL/IP address (e.g. http://192.168.1.15:5000) to connect from your mobile device:',
-              style: TextStyle(fontSize: 13, color: Colors.black54),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: urlController,
-              decoration: InputDecoration(
-                hintText: 'http://<IP_ADDRESS>:5000',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFFE0F2FE), Color(0xFFF8FAFC), Color(0xFFEFF6FF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: CustomScrollView(
+          slivers: [
+            _buildAppBar(),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 140),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSectionHeader('Product Catalog'),
+                    const SizedBox(height: 16),
+                    _buildCategoryList(),
+                    const SizedBox(height: 20),
+                    _buildProductGrid(),
+                  ],
+                ),
               ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newUrl = urlController.text.trim();
-              if (newUrl.isNotEmpty) {
-                await ApiConfig.setBaseUrl(newUrl);
-                try {
-                  final mainState = context.findAncestorStateOfType<State<MainScreen>>();
-                  dynamic targetState = mainState ?? MainScreen.activeState;
-                  if (targetState != null) {
-                    targetState.reconnectSocket();
-                  }
-                } catch (e) {
-                  print('Error reconnecting socket: $e');
-                }
-                if (mounted) {
-                  Navigator.pop(context);
-                  _fetchData();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('API URL updated and connection refreshed!'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[600], foregroundColor: Colors.white),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: CustomScrollView(
-        slivers: [
-          _buildAppBar(),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildSectionHeader('Product Catalog'),
-                  const SizedBox(height: 16),
-                  _buildCategoryList(),
-                  const SizedBox(height: 20),
-                  _buildProductGrid(),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -191,9 +136,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildAppBar() {
     return SliverAppBar(
       pinned: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.white.withValues(alpha: 0.6),
       elevation: 0,
       scrolledUnderElevation: 0,
+      flexibleSpace: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(color: Colors.transparent),
+        ),
+      ),
       titleSpacing: 16,
       title: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -256,11 +207,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       actions: [
-        IconButton(
-          tooltip: 'Server Settings',
-          onPressed: () => _showSettingsDialog(context),
-          icon: const Icon(Icons.settings_outlined, color: Colors.black87),
-        ),
         IconButton(
           onPressed: () => _showNotificationsBottomSheet(context),
           icon: const Icon(Icons.notifications_outlined, color: Colors.black87),
@@ -403,7 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildProductCard(Map<String, dynamic> product) {
     final String productId = product['_id']?.toString() ?? product['id']?.toString() ?? '';
     final String productName = product['name'] ?? 'Product';
-    final String shareUrl = '${ApiConfig.baseUrl}/product/$productId';
+    final String shareUrl = '${ApiConfig.storefrontUrl}/product/$productId';
     final bool isLiked = _favoriteProductIds.contains(productId);
 
     return Container(

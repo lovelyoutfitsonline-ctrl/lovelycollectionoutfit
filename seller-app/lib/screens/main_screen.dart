@@ -1,9 +1,11 @@
+import 'dart:convert';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
-import 'dart:convert';
 import 'home_screen.dart';
 import 'analytics_screen.dart';
 import 'orders_screen.dart';
+import 'banner_management_screen.dart';
 import 'add_product_screen.dart';
 import 'feedback_screen.dart';
 import '../api_config.dart';
@@ -19,14 +21,25 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
+  int _homeRefreshKey = 0;
   IO.Socket? _socket;
 
-  final List<Widget> _screens = [
-    const HomeScreen(),
-    const AnalyticsScreen(),
-    const OrdersScreen(),
-    const FeedbackScreen(),
-  ];
+  Widget _buildCurrentScreen() {
+    switch (_selectedIndex) {
+      case 0:
+        return HomeScreen(key: ValueKey('home_$_homeRefreshKey'));
+      case 1:
+        return const AnalyticsScreen();
+      case 2:
+        return OrdersScreen(key: ValueKey('orders_$_selectedIndex'));
+      case 3:
+        return const BannerManagementScreen();
+      case 4:
+        return const FeedbackScreen();
+      default:
+        return HomeScreen(key: ValueKey('home_$_homeRefreshKey'));
+    }
+  }
 
   @override
   void initState() {
@@ -45,8 +58,9 @@ class _MainScreenState extends State<MainScreen> {
     try {
       // Connect to the Node.js API server Socket.IO gateway
       _socket = IO.io(ApiConfig.baseUrl, IO.OptionBuilder()
-        .setTransports(['websocket'])
+        .setTransports(['websocket', 'polling'])
         .enableAutoConnect()
+        .enableReconnection()
         .build());
 
       _socket!.onConnect((_) {
@@ -237,47 +251,185 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        child: _selectedIndex == 2
-            ? OrdersScreen(key: ValueKey('orders_$_selectedIndex'))
-            : _screens[_selectedIndex],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddProductScreen()),
-          );
-          if (result == true && _selectedIndex == 0) {
-            // Trigger home screen refresh if catalog modified
-            setState(() {
-              _selectedIndex = 0;
-            });
-          }
-        },
-        backgroundColor: Colors.blue[600],
-        elevation: 4,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, color: Colors.white, size: 28),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomAppBar(
-        color: Colors.white,
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8.0,
-        child: SizedBox(
-          height: 60,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildNavItem(Icons.dashboard_outlined, Icons.dashboard, 'Home', 0),
-              _buildNavItem(Icons.analytics_outlined, Icons.analytics, 'Analysis', 1),
-              const SizedBox(width: 48), // Space for FAB
-              _buildNavItem(Icons.shopping_bag_outlined, Icons.shopping_bag, 'Orders', 2),
-              _buildNavItem(Icons.chat_bubble_outline, Icons.chat_bubble, 'Feedback', 3),
-            ],
+      extendBody: true,
+      backgroundColor: const Color(0xFFF8FAFC),
+      body: Stack(
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            child: _buildCurrentScreen(),
           ),
+
+          // Add Item (+) Glassmorphism Button — Right side, directly above Feedback logo
+          if (_selectedIndex != 3)
+            Positioned(
+              right: 18,
+              bottom: 94,
+            child: SafeArea(
+              top: false,
+              child: GestureDetector(
+                onTap: () async {
+                  final result = await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const AddProductScreen()),
+                  );
+                  if (result == true) {
+                    setState(() {
+                      _homeRefreshKey++;
+                      _selectedIndex = 0;
+                    });
+                  }
+                },
+                child: Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [
+                              const Color(0xFF3B82F6).withValues(alpha: 0.85),
+                              const Color(0xFF1D4ED8).withValues(alpha: 0.9),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.75),
+                            width: 1.8,
+                          ),
+                        ),
+                        child: const Icon(Icons.add, color: Colors.white, size: 28),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Glassmorphism Floating Bottom Navigation Bar
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: SafeArea(
+              top: false,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF1E3A8A).withValues(alpha: 0.12),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                    child: Container(
+                      height: 68,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _buildNavItem(Icons.dashboard_outlined, Icons.dashboard_rounded, 'Home', 0),
+                          _buildNavItem(Icons.analytics_outlined, Icons.analytics_rounded, 'Analysis', 1),
+                          _buildCenterOrdersItem(),
+                          _buildNavItem(Icons.view_carousel_outlined, Icons.view_carousel_rounded, 'Banners', 3),
+                          _buildNavItem(Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Feedback', 4),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCenterOrdersItem() {
+    final isSelected = _selectedIndex == 2;
+    return Expanded(
+      child: InkWell(
+        onTap: () => _onItemTapped(2),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: isSelected
+                      ? [const Color(0xFF2563EB), const Color(0xFF1D4ED8)]
+                      : [
+                          const Color(0xFF3B82F6).withValues(alpha: 0.82),
+                          const Color(0xFF2563EB).withValues(alpha: 0.88),
+                        ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.9),
+                  width: 2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2563EB).withValues(alpha: isSelected ? 0.42 : 0.25),
+                    blurRadius: isSelected ? 14 : 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Icon(
+                isSelected ? Icons.shopping_bag_rounded : Icons.shopping_bag_outlined,
+                color: Colors.white,
+                size: 21,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Orders',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF475569),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -285,28 +437,33 @@ class _MainScreenState extends State<MainScreen> {
 
   Widget _buildNavItem(IconData icon, IconData activeIcon, String label, int index) {
     final isSelected = _selectedIndex == index;
-    return InkWell(
-      onTap: () => _onItemTapped(index),
-      splashColor: Colors.transparent,
-      highlightColor: Colors.transparent,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            isSelected ? activeIcon : icon,
-            color: isSelected ? Colors.blue[600] : Colors.grey[400],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              color: isSelected ? Colors.blue[600] : Colors.grey[400],
+    return Expanded(
+      child: InkWell(
+        onTap: () => _onItemTapped(index),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              isSelected ? activeIcon : icon,
+              size: 23,
+              color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
             ),
-          ),
-        ],
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

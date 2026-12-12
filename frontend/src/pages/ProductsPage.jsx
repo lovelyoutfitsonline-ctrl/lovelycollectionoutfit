@@ -1,6 +1,6 @@
 import React, { useContext, useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { FiSearch, FiBell, FiHeart, FiShoppingBag, FiSend, FiCheck } from 'react-icons/fi'
+import { FiSearch, FiBell, FiHeart, FiShoppingBag, FiSend, FiCheck, FiMenu, FiX, FiInfo } from 'react-icons/fi'
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa'
 import { ShopContext } from '../context/ShopContext'
 import BannerSlider from '../components/BannerSlider'
@@ -13,6 +13,7 @@ const ProductsPage = () => {
   const { products, categories, addToCart, wishlist, toggleWishlist, searchQuery, setSearchQuery, unreadCount, refetchProducts } = useContext(ShopContext);
   const [activeCategory, setActiveCategory] = useState('All');
   const [toastMessage, setToastMessage] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const handleShareItem = async (e, item) => {
     if (e) e.stopPropagation();
@@ -56,6 +57,17 @@ const ProductsPage = () => {
     }
   }, [offerFilter]);
 
+  // Close drawer on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    if (menuOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [menuOpen]);
+
   const filteredProducts = products.filter((product) => {
     const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = activeCategory === 'All' || product.category === activeCategory;
@@ -73,6 +85,83 @@ const ProductsPage = () => {
         </div>
       )}
 
+      {/* Glassmorphism Three-Line Menu */}
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex justify-end bg-black/15"
+          onClick={() => setMenuOpen(false)}
+        >
+          <div
+            className="w-64 max-w-[75vw] h-full bg-white/45 backdrop-blur-2xl border-l border-white/60 shadow-[-8px_0_32px_rgba(15,23,42,0.12)] flex flex-col p-6"
+            style={{ WebkitBackdropFilter: 'blur(24px)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close Button */}
+            <div className="flex justify-end mb-8">
+              <button
+                onClick={() => setMenuOpen(false)}
+                className="w-9 h-9 rounded-full bg-white/50 hover:bg-white/80 border border-white/60 flex items-center justify-center text-gray-800 active:scale-90 transition-all shadow-sm"
+                aria-label="Close Menu"
+              >
+                <FiX className="text-lg" />
+              </button>
+            </div>
+
+            {/* Menu Items (Logo & Name Only) */}
+            <nav className="flex flex-col gap-2">
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/notifications');
+                }}
+                className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-white/50 active:scale-[0.98] transition-all text-left"
+              >
+                <span className="relative flex items-center justify-center">
+                  <FiBell className="text-2xl text-blue-600" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-red-500 rounded-full ring-2 ring-white animate-pulse"></span>
+                  )}
+                </span>
+                <span className="text-[15px] font-semibold text-gray-900">Notifications</span>
+              </button>
+
+              <a
+                href="https://chat.whatsapp.com/CwdrdHZ5XYsK8DMOikyws0"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMenuOpen(false)}
+                className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-white/50 active:scale-[0.98] transition-all"
+              >
+                <FaWhatsapp className="text-2xl text-emerald-600" />
+                <span className="text-[15px] font-semibold text-gray-900">WhatsApp</span>
+              </a>
+
+              <a
+                href="https://www.instagram.com/lovely_mens_collection?igsh=MWpoMnVlczRyOHE2Nw=="
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMenuOpen(false)}
+                className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-white/50 active:scale-[0.98] transition-all"
+              >
+                <FaInstagram className="text-2xl text-pink-600" />
+                <span className="text-[15px] font-semibold text-gray-900">Instagram</span>
+              </a>
+
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/about');
+                }}
+                className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-white/50 active:scale-[0.98] transition-all text-left"
+              >
+                <FiInfo className="text-2xl text-gray-800" />
+                <span className="text-[15px] font-semibold text-gray-900">About</span>
+              </button>
+            </nav>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex justify-between items-center px-6 mb-6">
         <div className="flex items-center gap-4">
@@ -84,40 +173,19 @@ const ProductsPage = () => {
             <span className="text-blue-600 ml-1">𝐎𝐮𝐭𝐟𝐢𝐭𝐬</span>
           </h1>
         </div>
-        <div className="flex items-center gap-4">
-          {/* WhatsApp Logo */}
-          <a 
-            href="https://chat.whatsapp.com/CwdrdHZ5XYsK8DMOikyws0" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            className="text-emerald-600 transition-all duration-200 active:scale-90 hover:text-emerald-500 hover:scale-105"
-            title="Chat on WhatsApp"
+        <div className="flex items-center">
+          {/* Three-Line Menu Button */}
+          <button
+            onClick={() => setMenuOpen(true)}
+            className="relative p-1.5 text-gray-800 hover:text-blue-600 flex items-center justify-center transition-all duration-200 active:scale-90"
+            title="Menu"
+            aria-label="Open Menu"
           >
-            <FaWhatsapp className="text-2xl" />
-          </a>
-
-          {/* Instagram Logo */}
-          <a 
-            href="https://www.instagram.com/lovely_mens_collection?igsh=MWpoMnVlczRyOHE2Nw==" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            className="text-pink-600 transition-all duration-200 active:scale-90 hover:text-pink-500 hover:scale-105"
-            title="Follow on Instagram"
-          >
-            <FaInstagram className="text-2xl" />
-          </a>
-
-          {/* Notification Bell */}
-          <div 
-            className="relative cursor-pointer flex items-center justify-center transition-all duration-200 active:scale-90 hover:scale-105" 
-            onClick={() => navigate('/notifications')}
-            title="Notifications"
-          >
-            <FiBell className="text-blue-600 text-2xl hover:text-blue-500" />
+            <FiMenu className="text-[26px]" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white animate-pulse"></span>
+              <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 bg-red-500 rounded-full ring-2 ring-white animate-pulse"></span>
             )}
-          </div>
+          </button>
         </div>
       </div>
 
@@ -141,26 +209,28 @@ const ProductsPage = () => {
       </div>
 
       {/* Categories */}
-      <div className="px-6 mb-8">
-        <div className="flex justify-between items-end mb-4">
-          <h2 className="text-lg font-bold text-gray-800">Categories</h2>
-          <span className="text-xs font-bold text-blue-600 cursor-pointer" onClick={() => setActiveCategory('All')}>See All</span>
-        </div>
-        <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
-          {categories.map((cat, idx) => (
-            <div 
-              key={cat._id || idx} 
-              onClick={() => setActiveCategory(cat.name)}
-              className="flex flex-col items-center gap-2 min-w-[70px] cursor-pointer"
-            >
-              <div className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${activeCategory === cat.name ? 'bg-blue-600 shadow-lg shadow-blue-500/30' : 'bg-white border border-blue-100'}`}>
-                <img src={cat.image} alt={cat.name} className="w-14 h-14 rounded-full object-cover border-2 border-white" />
+      {categories.length > 0 && (
+        <div className="px-6 mb-8">
+          <div className="flex justify-between items-end mb-4">
+            <h2 className="text-lg font-bold text-gray-800">Categories</h2>
+            <span className="text-xs font-bold text-blue-600 cursor-pointer" onClick={() => setActiveCategory('All')}>See All</span>
+          </div>
+          <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
+            {categories.map((cat, idx) => (
+              <div 
+                key={cat._id || idx} 
+                onClick={() => setActiveCategory(cat.name)}
+                className="flex flex-col items-center gap-2 min-w-[70px] cursor-pointer"
+              >
+                <div className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${activeCategory === cat.name ? 'bg-blue-600 shadow-lg shadow-blue-500/30' : 'bg-white border border-blue-100'}`}>
+                  <img src={cat.image} alt={cat.name} className="w-14 h-14 rounded-full object-cover border-2 border-white" />
+                </div>
+                <span className={`text-xs font-bold ${activeCategory === cat.name ? 'text-blue-600' : 'text-gray-800'}`}>{cat.name}</span>
               </div>
-              <span className={`text-xs font-bold ${activeCategory === cat.name ? 'text-blue-600' : 'text-gray-800'}`}>{cat.name}</span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Products Grid */}
       <div className="px-6 mb-4">
@@ -287,7 +357,11 @@ const ProductsPage = () => {
         </div>
         {filteredProducts.length === 0 && (
           <div className="text-center py-10">
-            <p className="text-gray-500 font-medium">No products found matching your search.</p>
+            <p className="text-gray-500 font-medium">
+              {products.length === 0
+                ? 'No products available yet.'
+                : 'No products found matching your search.'}
+            </p>
           </div>
         )}
       </div>

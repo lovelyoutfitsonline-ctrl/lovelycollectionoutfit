@@ -63,7 +63,7 @@ export const ShopProvider = ({ children }) => {
     fetchProducts();
   }, []);
 
-  // Fetch notifications
+  // Fetch notifications & keep them updated for real-time unread dot
   useEffect(() => {
     const fetchNotifications = async () => {
       try {
@@ -74,6 +74,12 @@ export const ShopProvider = ({ children }) => {
       }
     };
     fetchNotifications();
+    const interval = setInterval(fetchNotifications, 10000);
+    window.addEventListener('focus', fetchNotifications);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', fetchNotifications);
+    };
   }, []);
 
   const fetchOrders = async () => {

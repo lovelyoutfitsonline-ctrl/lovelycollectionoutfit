@@ -111,7 +111,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
       }
 
       return GridView.builder(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 140),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: crossAxisCount,
           childAspectRatio: childAspectRatio,
@@ -126,7 +126,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 140),
       itemCount: filteredOrders.length,
       itemBuilder: (context, index) {
         return _buildOrderCard(filteredOrders[index]);

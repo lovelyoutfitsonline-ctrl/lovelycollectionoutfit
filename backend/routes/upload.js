@@ -26,8 +26,10 @@ router.post('/', upload.single('image'), (req, res) => {
     return res.status(400).json({ message: 'No file uploaded.' });
   }
   
+  const rawProto = req.headers['x-forwarded-proto'] || req.protocol;
+  const protocol = String(rawProto).split(',')[0].trim();
   const host = req.get('host');
-  const imageUrl = `http://${host}/uploads/${req.file.filename}`;
+  const imageUrl = `${protocol}://${host}/uploads/${req.file.filename}`;
   res.status(201).json({ imageUrl });
 });
 
@@ -36,8 +38,10 @@ router.post('/multiple', upload.array('images', 10), (req, res) => {
     return res.status(400).json({ message: 'No files uploaded.' });
   }
   
+  const rawProto = req.headers['x-forwarded-proto'] || req.protocol;
+  const protocol = String(rawProto).split(',')[0].trim();
   const host = req.get('host');
-  const imageUrls = req.files.map(file => `http://${host}/uploads/${file.filename}`);
+  const imageUrls = req.files.map(file => `${protocol}://${host}/uploads/${file.filename}`);
   res.status(201).json({ imageUrls });
 });
 

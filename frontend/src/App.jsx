@@ -16,6 +16,7 @@ import PolicyPage from './pages/PolicyPage'
 import CheckoutPage from './pages/CheckoutPage'
 import NotificationsPage from './pages/NotificationsPage'
 import OffersPage from './pages/OffersPage'
+import AboutPage from './pages/AboutPage'
 import SplashEffect from './components/SplashEffect'
 import { useState, useEffect } from 'react'
 
@@ -48,6 +49,7 @@ function App() {
               <Route path="/policy" element={<PolicyPage />} />
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
+              <Route path="/about" element={<AboutPage />} />
               <Route path="/offers" element={<OffersPage />} />
               <Route path="/product/:id" element={<ProductDetailPage />} />
               <Route path="/orders" element={<OrdersPage />} />
