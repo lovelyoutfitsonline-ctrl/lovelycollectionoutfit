@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../api_config.dart';
+import '../theme/app_theme.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -22,18 +23,30 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
     _fetchOrders();
   }
 
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
   Future<void> _fetchOrders() async {
     try {
       final response = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/orders'));
       if (response.statusCode == 200) {
-        setState(() {
-          _orders = jsonDecode(response.body);
-          _isLoading = false;
-        });
+        if (mounted) {
+          setState(() {
+            _orders = jsonDecode(response.body);
+            _isLoading = false;
+          });
+        }
+      } else if (mounted) {
+        setState(() => _isLoading = false);
       }
     } catch (e) {
-      print('Error fetching orders: $e');
-      setState(() => _isLoading = false);
+      debugPrint('Error fetching orders: $e');
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -47,28 +60,37 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
           'trackingLink': trackingLink ?? '',
         }),
       );
-      _fetchOrders(); // Refresh orders after update
+      _fetchOrders();
     } catch (e) {
-      print('Error updating status: $e');
+      debugPrint('Error updating status: $e');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
-        title: Text(
-          'Orders Management',
-          style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Orders'),
+        actions: [
+          IconButton(
+            onPressed: _fetchOrders,
+            icon: const Icon(Icons.refresh_rounded, size: 21),
+            tooltip: 'Refresh Orders',
+          ),
+          const SizedBox(width: 4),
+        ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: Colors.blue[600],
-          unselectedLabelColor: Colors.grey,
-          indicatorColor: Colors.blue[600],
+          labelColor: AppColors.ink,
+          unselectedLabelColor: AppColors.inkMuted,
+          indicatorColor: AppColors.ink,
+          indicatorWeight: 2,
+          dividerColor: AppColors.borderSubtle,
+          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
           tabs: const [
             Tab(text: 'Pending'),
             Tab(text: 'Packed'),
@@ -79,21 +101,50 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
       body: TabBarView(
         controller: _tabController,
         children: [
-          _buildOrderList('Processing'),
-          _buildOrderList('Packed'),
-          _buildOrderList('Shipped'),
+          _buildOrderList('Processing', 'Pending'),
+          _buildOrderList('Packed', 'Packed'),
+          _buildOrderList('Shipped', 'Shipped'),
         ],
       ),
     );
   }
 
-  Widget _buildOrderList(String status) {
-    if (_isLoading) return const Center(child: CircularProgressIndicator());
+  Widget _buildOrderList(String status, String label) {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
 
     final filteredOrders = _orders.where((order) => order['status'] == status).toList();
 
     if (filteredOrders.isEmpty) {
-      return Center(child: Text('No $status orders found.'));
+      return RefreshIndicator(
+        color: AppColors.ink,
+        onRefresh: _fetchOrders,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(24),
+          children: [
+            const SizedBox(height: 110),
+            const Icon(Icons.inventory_2_outlined, size: 34, color: AppColors.inkMuted),
+            const SizedBox(height: 10),
+            Text(
+              'No $label orders',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Pull down to refresh for new orders.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.inkMuted, fontSize: 12),
+            ),
+          ],
+        ),
+      );
     }
 
     final double screenWidth = MediaQuery.of(context).size.width;
@@ -110,48 +161,47 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
         childAspectRatio = 1.15;
       }
 
-      return GridView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 140),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: crossAxisCount,
-          childAspectRatio: childAspectRatio,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
+      return RefreshIndicator(
+        color: AppColors.ink,
+        onRefresh: _fetchOrders,
+        child: GridView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            childAspectRatio: childAspectRatio,
+            crossAxisSpacing: 14,
+            mainAxisSpacing: 14,
+          ),
+          itemCount: filteredOrders.length,
+          itemBuilder: (context, index) => _buildOrderCard(filteredOrders[index]),
         ),
-        itemCount: filteredOrders.length,
-        itemBuilder: (context, index) {
-          return _buildOrderCard(filteredOrders[index]);
-        },
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 140),
-      itemCount: filteredOrders.length,
-      itemBuilder: (context, index) {
-        return _buildOrderCard(filteredOrders[index]);
-      },
+    return RefreshIndicator(
+      color: AppColors.ink,
+      onRefresh: _fetchOrders,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        itemCount: filteredOrders.length,
+        itemBuilder: (context, index) => _buildOrderCard(filteredOrders[index]),
+      ),
     );
   }
 
   Widget _buildOrderCard(dynamic order) {
-    final status = order['status'];
-    final items = order['items'] as List<dynamic>;
+    final status = order['status']?.toString() ?? 'Processing';
+    final items = order['items'] as List<dynamic>? ?? [];
     final firstItem = items.isNotEmpty ? items[0] : null;
+    final firstImage = resolveMediaUrl(firstItem?['image']?.toString());
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,162 +214,210 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                 children: [
                   Text(
                     'Order #${order['orderId']}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      color: AppColors.ink,
+                    ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
-                    order['orderDate'] != null 
+                    order['orderDate'] != null
                         ? DateTime.parse(order['orderDate']).toLocal().toString().split('.')[0]
-                        : 'Unknown Date',
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                        : 'Recent',
+                    style: const TextStyle(color: AppColors.inkMuted, fontSize: 11),
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _getStatusColor(status).withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  status,
-                  style: TextStyle(
-                    color: _getStatusColor(status),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
+              _statusBadge(status),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           if (firstItem != null)
             Row(
               children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[100],
-                    borderRadius: BorderRadius.circular(12),
-                    image: DecorationImage(
-                      image: NetworkImage(firstItem['image'] ?? 'https://images.unsplash.com/photo-1594932224010-74f43a163102?w=500'),
-                      fit: BoxFit.cover,
-                    ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: 52,
+                    height: 62,
+                    color: AppColors.surfaceSubtle,
+                    child: firstImage.isNotEmpty
+                        ? Image.network(
+                            firstImage,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.image_outlined,
+                              size: 20,
+                              color: AppColors.inkMuted,
+                            ),
+                          )
+                        : const Icon(Icons.image_outlined, size: 20, color: AppColors.inkMuted),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        firstItem['name'] ?? 'Unknown Item',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        firstItem['name'] ?? 'Item',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 14,
+                          color: AppColors.ink,
+                        ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
-                        'Size: ${firstItem['size'] ?? 'N/A'} | Qty: ${firstItem['quantity'] ?? 1}',
-                        style: const TextStyle(color: Colors.grey, fontSize: 12),
+                        'Size ${firstItem['size'] ?? 'N/A'} · Qty ${firstItem['quantity'] ?? 1}',
+                        style: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
                       ),
+                      if (items.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            '+ ${items.length - 1} more ${items.length - 1 == 1 ? 'item' : 'items'}',
+                            style: const TextStyle(color: AppColors.inkSecondary, fontSize: 11),
+                          ),
+                        ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '₹${order['total']}',
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue[600]),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: AppColors.ink,
+                  ),
                 ),
               ],
             ),
-          if (items.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Text('+ ${items.length - 1} more items', style: TextStyle(color: Colors.grey[600], fontSize: 12, fontStyle: FontStyle.italic)),
-            ),
-          const SizedBox(height: 20),
-          const Divider(),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
+          const Divider(height: 1),
+          const SizedBox(height: 12),
           Row(
             children: [
-              const Icon(Icons.person_outline, size: 16, color: Colors.grey),
-              const SizedBox(width: 8),
+              const Icon(Icons.person_outline_rounded, size: 15, color: AppColors.inkMuted),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  order['customerName'] ?? 'Unknown Customer',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  order['customerName'] ?? 'Customer',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.ink,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
+              const Icon(Icons.location_on_outlined, size: 15, color: AppColors.inkMuted),
+              const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  order['customerAddress'] ?? 'Unknown Address',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  order['customerAddress'] ?? 'Address',
+                  style: const TextStyle(fontSize: 12, color: AppColors.inkSecondary),
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.right,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          if (status == 'Processing')
+          if (status == 'Processing' || status == 'Packed') ...[
+            const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () => _showPackedDialog(context, order['_id']),
+                onPressed: () => status == 'Processing'
+                    ? _showPackedDialog(context, order['_id'])
+                    : _showTrackingDialog(context, order['_id']),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue[600],
+                  backgroundColor: AppColors.ink,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   elevation: 0,
                 ),
-                child: const Text('Mark as Packed', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ),
-          if (status == 'Packed')
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => _showTrackingDialog(context, order['_id']),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange[600],
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 0,
+                child: Text(
+                  status == 'Processing' ? 'Mark as Packed' : 'Add Tracking & Ship',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                 ),
-                child: const Text('Add Tracking & Ship', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ),
+          ],
         ],
       ),
     );
   }
 
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'Processing': return Colors.blue;
-      case 'Packed': return Colors.orange;
-      case 'Shipped': return Colors.green;
-      default: return Colors.grey;
-    }
+  Widget _statusBadge(String status) {
+    final s = status.toLowerCase();
+    final isShipped = s == 'shipped' || s == 'delivered';
+    final isPacked = s == 'packed';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: isShipped
+            ? AppColors.successBg
+            : isPacked
+                ? AppColors.warningBg
+                : AppColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isShipped
+              ? AppColors.successBorder
+              : isPacked
+                  ? AppColors.warningBorder
+                  : AppColors.border,
+        ),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          color: isShipped
+              ? AppColors.success
+              : isPacked
+                  ? AppColors.warning
+                  : AppColors.inkSecondary,
+          fontWeight: FontWeight.w600,
+          fontSize: 11,
+        ),
+      ),
+    );
   }
 
   void _showPackedDialog(BuildContext context, String orderId) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Confirm Packing', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: const Text('Are you sure the items are packed and ready for shipping?'),
+        title: const Text('Confirm packing', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        content: const Text(
+          'Mark this order as packed and ready for dispatch?',
+          style: TextStyle(color: AppColors.inkSecondary, fontSize: 14),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.inkSecondary)),
+          ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
               _updateOrderStatus(orderId, 'Packed');
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[600], foregroundColor: Colors.white),
-            child: const Text('Yes, Packed'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.ink,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Confirm'),
           ),
         ],
       ),
@@ -333,35 +431,41 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Shipping Details', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Shipping details', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: courierController,
-              decoration: InputDecoration(
-                labelText: 'Courier Service',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+              decoration: AppTheme.inputDecoration(labelText: 'Courier service'),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             TextField(
               controller: trackingController,
-              decoration: InputDecoration(
-                labelText: 'Tracking Number',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+              decoration: AppTheme.inputDecoration(labelText: 'Tracking number or link'),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.inkSecondary)),
+          ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              _updateOrderStatus(orderId, 'Shipped', trackingLink: '${courierController.text} - ${trackingController.text}');
+              _updateOrderStatus(
+                orderId,
+                'Shipped',
+                trackingLink: '${courierController.text} - ${trackingController.text}',
+              );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange[600], foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.ink,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
             child: const Text('Ship Order'),
           ),
         ],

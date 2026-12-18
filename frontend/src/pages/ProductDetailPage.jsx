@@ -1,15 +1,27 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import {
+  FiChevronLeft,
+  FiChevronRight,
+  FiHeart,
+  FiShoppingBag,
+  FiShare2,
+  FiCheck,
+  FiPlay
+} from 'react-icons/fi';
+import { FaWhatsapp } from 'react-icons/fa';
 import { ShopContext } from '../context/ShopContext';
 import { AuthContext } from '../context/AuthContext';
-import { FiChevronLeft, FiChevronRight, FiHeart, FiShoppingBag, FiSend, FiCheck, FiPlay } from 'react-icons/fi';
-import { FaWhatsapp } from 'react-icons/fa';
 import MediaImage, { normalizeMediaUrl } from '../components/MediaImage';
 
 const formatSizeLabel = (rawSize) => {
   if (!rawSize) return '';
   const trimmed = rawSize.trim();
-  if (trimmed.toLowerCase().includes('shirt') || trimmed.toLowerCase().includes('pant') || trimmed.toLowerCase().includes('hip')) {
+  if (
+    trimmed.toLowerCase().includes('shirt') ||
+    trimmed.toLowerCase().includes('pant') ||
+    trimmed.toLowerCase().includes('hip')
+  ) {
     return trimmed;
   }
 
@@ -44,13 +56,22 @@ const ProductDetailPage = () => {
   const [toastMessage, setToastMessage] = useState('');
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
-  const product = products.find((p) => (p._id === id || p.id === parseInt(id)));
+  const product = products.find((p) => p._id === id || p.id === parseInt(id));
 
-  // Share product directly via Web Share API (native share to WhatsApp/apps) or direct WhatsApp launch
+  useEffect(() => {
+    setActiveImageIndex(0);
+    window.scrollTo(0, 0);
+  }, [id]);
+
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(''), 2500);
+  };
+
   const handleShare = async () => {
     if (!product) return;
     const shareUrl = `${window.location.origin}/product/${product._id || product.id}`;
-    const shareText = `🛍️ *Check out this product on 𝐋𝐨𝐯𝐞𝐥𝐲 𝐎𝐮𝐭𝐟𝐢𝐭𝐬!*\n\n👕 *Product:* ${product.name}\n💰 *Price:* ₹${product.price}${product.originalPrice ? ` (MRP ₹${product.originalPrice})` : ''}\n\n👉 *View & Order here:* ${shareUrl}`;
+    const shareText = `Check out ${product.name} on 𝐋𝐨𝐯𝐞𝐥𝐲𝐨𝐮𝐭𝐟𝐢𝐭 — ₹${product.price}${product.originalPrice ? ` (MRP ₹${product.originalPrice})` : ''}\n${shareUrl}`;
 
     if (navigator.share) {
       try {
@@ -65,7 +86,6 @@ const ProductDetailPage = () => {
       }
     }
 
-    // Direct WhatsApp fallback if Web Share API is unavailable
     const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
     window.open(whatsappUrl, '_blank');
   };
@@ -73,22 +93,16 @@ const ProductDetailPage = () => {
   const handleWhatsAppShare = () => {
     if (!product) return;
     const shareUrl = `${window.location.origin}/product/${product._id || product.id}`;
-    const shareText = `🛍️ *Check out this product on 𝐋𝐨𝐯𝐞l𝐲 𝐎𝐮𝐭𝐟𝐢𝐭𝐬!*\n\n👕 *Product:* ${product.name}\n💰 *Price:* ₹${product.price}${product.originalPrice ? ` (MRP ₹${product.originalPrice})` : ''}\n\n👉 *View & Order here:* ${shareUrl}`;
+    const shareText = `Check out ${product.name} on 𝐋𝐨𝐯𝐞𝐥𝐲𝐨𝐮𝐭𝐟𝐢𝐭 — ₹${product.price}${product.originalPrice ? ` (MRP ₹${product.originalPrice})` : ''}\n${shareUrl}`;
     const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
     window.open(whatsappUrl, '_blank');
   };
 
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 3000);
-  };
-
-  // Parse sizes from product. Legacy sizes might be simple strings, new ones will be { size: 'XL', stock: 4 }
   const sizesInfo = React.useMemo(() => {
     if (!product || !product.sizes) return [];
-    return product.sizes.map(s => {
+    return product.sizes.map((s) => {
       if (typeof s === 'string') {
-        return { size: s, stock: 5 }; // default stock for legacy sizes
+        return { size: s, stock: 5 };
       }
       return { size: s.size, stock: s.stock ?? 0 };
     });
@@ -118,7 +132,10 @@ const ProductDetailPage = () => {
       slides.push({
         type: 'video',
         url: normalizeMediaUrl(product.video),
-        mediaId: typeof product.videoMediaId === 'object' ? product.videoMediaId?._id : product.videoMediaId || null,
+        mediaId:
+          typeof product.videoMediaId === 'object'
+            ? product.videoMediaId?._id
+            : product.videoMediaId || null,
       });
     }
 
@@ -128,11 +145,11 @@ const ProductDetailPage = () => {
     return slides;
   }, [product]);
 
-  const [selectedSize, setSelectedSize] = React.useState('');
+  const [selectedSize, setSelectedSize] = useState('');
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (sizesInfo.length > 0) {
-      const available = sizesInfo.find(s => s.stock > 0);
+      const available = sizesInfo.find((s) => s.stock > 0);
       if (available) {
         setSelectedSize(available.size);
       } else {
@@ -153,289 +170,329 @@ const ProductDetailPage = () => {
   };
 
   if (!product) {
-    return <div className="p-10 text-center">Product not found</div>;
+    return (
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center px-6 text-center">
+        <p className="text-sm text-neutral-500 mb-4">Product not found.</p>
+        <button
+          onClick={() => navigate('/products')}
+          className="px-5 py-2.5 rounded-lg bg-neutral-900 text-white text-xs font-medium"
+        >
+          Back to Shop
+        </button>
+      </div>
+    );
   }
 
-  const isLiked = wishlist.some((item) => (
-    (product._id && item._id && item._id === product._id) ||
-    (product.id && item.id && item.id === product.id)
-  ));
+  const isLiked = wishlist.some(
+    (item) =>
+      (product._id && item._id && item._id === product._id) ||
+      (product.id && item.id && item.id === product.id)
+  );
+
+  const selectedSizeObj = sizesInfo.find((s) => s.size === selectedSize);
+  const isActionDisabled = !selectedSize || (selectedSizeObj && selectedSizeObj.stock <= 0);
+  const discountPct =
+    product.originalPrice && product.originalPrice > product.price
+      ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+      : 0;
 
   const relatedItems = products.filter(
-    (p) => p.category === product.category && (
-      (product._id && p._id && p._id !== product._id) ||
-      (product.id && p.id && p.id !== product.id)
-    )
+    (p) =>
+      p.category === product.category &&
+      ((product._id && p._id && p._id !== product._id) ||
+        (product.id && p.id && p.id !== product.id))
   );
 
   return (
-    <div className="w-full min-h-screen bg-white pb-24 relative">
-      {/* Toast Notification */}
+    <div className="w-full min-h-screen bg-white pb-24">
+      {/* Subtle Toast */}
       {toastMessage && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-gray-900/90 text-white px-5 py-3 rounded-full text-xs font-bold shadow-2xl backdrop-blur-md flex items-center gap-2 animate-bounce">
-          <FiCheck className="text-green-400 text-base" />
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg flex items-center gap-2">
+          <FiCheck className="text-emerald-400 text-sm" />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      {/* Header & Floating Action Icons */}
-      <div className="flex justify-between items-start px-6 pt-6 absolute top-0 left-0 w-full z-20 pointer-events-none">
-        <button
-          onClick={() => navigate(-1)}
-          className="w-11 h-11 rounded-2xl bg-white/90 backdrop-blur-md flex items-center justify-center shadow-lg border border-gray-100 pointer-events-auto active:scale-95 transition-transform"
-        >
-          <FiChevronLeft className="text-gray-800 text-xl" />
-        </button>
-
-        {/* Floating Heart & Share Actions Column */}
-        <div className="flex flex-col gap-3 pointer-events-auto">
-          {/* Wishlist Heart Icon */}
+      {/* Clean Sticky Header */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
           <button
-            onClick={() => toggleWishlist(product)}
-            className="w-12 h-12 rounded-2xl bg-white/95 backdrop-blur-md flex items-center justify-center shadow-xl border border-gray-100 active:scale-90 transition-all hover:scale-105"
-            title={isLiked ? "Remove from Wishlist" : "Add to Wishlist"}
+            onClick={() => navigate(-1)}
+            className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+            aria-label="Go Back"
           >
-            <FiHeart className={`text-2xl transition-colors ${isLiked ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />
+            <FiChevronLeft className="text-xl" />
           </button>
 
-          {/* Direct App Share Icon */}
-          <button
-            onClick={handleShare}
-            className="w-12 h-12 rounded-2xl bg-white/95 backdrop-blur-md flex items-center justify-center shadow-xl border border-gray-100 active:scale-90 transition-all hover:scale-105"
-            title="Share Product directly to WhatsApp or Apps"
-          >
-            <FiSend className="text-2xl text-gray-800" />
-          </button>
+          <span className="text-sm font-medium text-neutral-500 truncate max-w-[55%]">
+            {product.category || 'Details'}
+          </span>
+
+          <div className="flex items-center gap-1">
+            <button
+              onClick={handleShare}
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+              title="Share"
+              aria-label="Share product"
+            >
+              <FiShare2 className="text-[18px]" />
+            </button>
+            <button
+              onClick={() => toggleWishlist(product)}
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+              title={isLiked ? 'Remove from Wishlist' : 'Add to Wishlist'}
+              aria-label={isLiked ? 'Remove from Wishlist' : 'Add to Wishlist'}
+            >
+              <FiHeart className={`text-[19px] ${isLiked ? 'fill-red-500 text-red-500' : ''}`} />
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Multi-Image & Video Gallery */}
-      <div className="w-full relative bg-gray-50 pt-2 pb-6">
-        {/* Main Media View Container */}
-        <div className="w-full h-[450px] relative overflow-hidden flex items-center justify-center bg-gradient-to-b from-blue-50/50 to-white">
-          {mediaSlides[activeImageIndex]?.type === 'video' ? (
-            <video
-              key={mediaSlides[activeImageIndex].url}
-              src={mediaSlides[activeImageIndex].url}
-              controls
-              playsInline
-              preload="metadata"
-              className="w-full h-full object-contain bg-black"
-            />
-          ) : (
-            <MediaImage
-              src={mediaSlides[activeImageIndex]?.url || product.image}
-              mediaId={mediaSlides[activeImageIndex]?.mediaId || null}
-              alt={`${product.name} - View ${activeImageIndex + 1}`}
-              eager={activeImageIndex === 0}
-              className="w-full h-full object-cover transition-all duration-300 select-none"
-            />
-          )}
+      {/* Main Content */}
+      <div className="max-w-5xl mx-auto md:px-4 md:pt-6">
+        <div className="grid grid-cols-1 md:grid-cols-12 md:gap-10">
+          {/* Left: Media Gallery */}
+          <div className="md:col-span-6">
+            <div className="w-full aspect-[3/4] max-h-[540px] bg-neutral-100 relative overflow-hidden md:rounded-xl flex items-center justify-center">
+              {mediaSlides[activeImageIndex]?.type === 'video' ? (
+                <video
+                  key={mediaSlides[activeImageIndex].url}
+                  src={mediaSlides[activeImageIndex].url}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="w-full h-full object-contain bg-black"
+                />
+              ) : (
+                <MediaImage
+                  src={mediaSlides[activeImageIndex]?.url || product.image}
+                  mediaId={mediaSlides[activeImageIndex]?.mediaId || null}
+                  alt={`${product.name} - View ${activeImageIndex + 1}`}
+                  eager={activeImageIndex === 0}
+                  className="w-full h-full object-cover select-none"
+                />
+              )}
 
-          {/* Navigation Arrows for Multi-Media */}
-          {mediaSlides.length > 1 && (
-            <>
-              <button
-                onClick={() => setActiveImageIndex((prev) => (prev > 0 ? prev - 1 : mediaSlides.length - 1))}
-                className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 backdrop-blur-md text-gray-800 flex items-center justify-center shadow-lg border border-gray-100 hover:bg-white active:scale-90 transition-all z-10"
-                title="Previous Media"
-              >
-                <FiChevronLeft className="text-xl" />
-              </button>
+              {mediaSlides.length > 1 && (
+                <>
+                  <button
+                    onClick={() =>
+                      setActiveImageIndex((prev) =>
+                        prev > 0 ? prev - 1 : mediaSlides.length - 1
+                      )
+                    }
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-neutral-900 flex items-center justify-center border border-neutral-200/80 hover:bg-white transition-colors z-10"
+                    aria-label="Previous media"
+                  >
+                    <FiChevronLeft className="text-lg" />
+                  </button>
 
-              <button
-                onClick={() => setActiveImageIndex((prev) => (prev < mediaSlides.length - 1 ? prev + 1 : 0))}
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 backdrop-blur-md text-gray-800 flex items-center justify-center shadow-lg border border-gray-100 hover:bg-white active:scale-90 transition-all z-10"
-                title="Next Media"
-              >
-                <FiChevronRight className="text-xl" />
-              </button>
+                  <button
+                    onClick={() =>
+                      setActiveImageIndex((prev) =>
+                        prev < mediaSlides.length - 1 ? prev + 1 : 0
+                      )
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-neutral-900 flex items-center justify-center border border-neutral-200/80 hover:bg-white transition-colors z-10"
+                    aria-label="Next media"
+                  >
+                    <FiChevronRight className="text-lg" />
+                  </button>
 
-              {/* Media Counter Badge */}
-              <div className="absolute bottom-4 right-4 bg-gray-900/80 backdrop-blur-md text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg border border-white/20 flex items-center gap-1">
-                <span>{activeImageIndex + 1}</span>
-                <span className="text-gray-400">/</span>
-                <span>{mediaSlides.length} {product.video ? 'Items' : 'Photos'}</span>
+                  <span className="absolute bottom-3 right-3 bg-black/65 text-white text-[11px] font-medium px-2.5 py-1 rounded-md">
+                    {activeImageIndex + 1} / {mediaSlides.length}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {mediaSlides.length > 1 && (
+              <div className="flex items-center gap-2.5 px-4 md:px-0 mt-3 overflow-x-auto scrollbar-hide pb-1">
+                {mediaSlides.map((slide, idx) => {
+                  const isActive = idx === activeImageIndex;
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => setActiveImageIndex(idx)}
+                      className={`w-14 h-16 rounded-md overflow-hidden border transition-all flex-shrink-0 ${
+                        isActive
+                          ? 'border-neutral-900 ring-1 ring-neutral-900'
+                          : 'border-neutral-200 opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      {slide.type === 'video' ? (
+                        <div className="w-full h-full bg-neutral-900 flex flex-col items-center justify-center text-white gap-0.5">
+                          <FiPlay className="text-sm" />
+                          <span className="text-[9px] font-medium">Video</span>
+                        </div>
+                      ) : (
+                        <MediaImage
+                          src={slide.url}
+                          mediaId={slide.mediaId}
+                          alt={`Thumbnail ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
-            </>
-          )}
+            )}
+          </div>
+
+          {/* Right: Details & Actions */}
+          <div className="md:col-span-6 px-4 md:px-0 pt-5 md:pt-1">
+            <p className="text-xs text-neutral-400 font-medium">{product.category}</p>
+            <h1 className="text-xl sm:text-2xl font-semibold text-neutral-950 tracking-tight mt-1">
+              {product.name}
+            </h1>
+
+            <div className="flex items-baseline gap-2.5 mt-3">
+              <span className="text-2xl font-semibold text-neutral-950">₹{product.price}</span>
+              {product.originalPrice > product.price && (
+                <>
+                  <span className="text-sm text-neutral-400 line-through">
+                    ₹{product.originalPrice}
+                  </span>
+                  <span className="text-xs font-medium text-emerald-700">{discountPct}% off</span>
+                </>
+              )}
+            </div>
+            <p className="text-[11px] text-neutral-400 mt-1">Inclusive of all taxes</p>
+
+            {/* Size Selector */}
+            <div className="mt-6 pt-6 border-t border-neutral-100">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-semibold text-neutral-900">Select Size</h2>
+                <span className="text-xs text-neutral-400">Measurements shown per size</span>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {sizesInfo.map(({ size, stock }) => {
+                  const isSelected = selectedSize === size;
+                  const isOutOfStock = stock <= 0;
+                  const label = formatSizeLabel(size);
+                  return (
+                    <button
+                      key={size}
+                      disabled={isOutOfStock}
+                      onClick={() => setSelectedSize(size)}
+                      className={`w-full px-4 py-3 rounded-lg flex items-center justify-between text-sm transition-colors border text-left ${
+                        isSelected
+                          ? 'bg-neutral-900 text-white border-neutral-900'
+                          : isOutOfStock
+                            ? 'bg-neutral-50 text-neutral-400 border-neutral-200 cursor-not-allowed'
+                            : 'bg-white text-neutral-900 border-neutral-200 hover:border-neutral-400'
+                      }`}
+                    >
+                      <span className={`font-medium ${isOutOfStock ? 'line-through' : ''}`}>
+                        {label}
+                      </span>
+                      <span
+                        className={`text-xs shrink-0 ml-3 ${
+                          isSelected
+                            ? 'text-neutral-300'
+                            : isOutOfStock
+                              ? 'text-neutral-400'
+                              : 'text-neutral-500'
+                        }`}
+                      >
+                        {stock > 0 ? `${stock} left` : 'Out of stock'}
+                      </span>
+                    </button>
+                  );
+                })}
+                {sizesInfo.length === 0 && (
+                  <p className="text-sm text-neutral-400">No sizes available for this item.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="mt-6 space-y-2.5">
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  disabled={isActionDisabled}
+                  onClick={() => {
+                    addToCart({ ...product, selectedSize });
+                    showToast('Added to bag');
+                  }}
+                  className={`py-3.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-colors border ${
+                    isActionDisabled
+                      ? 'bg-neutral-100 border-neutral-200 text-neutral-400 cursor-not-allowed'
+                      : 'bg-white border-neutral-900 text-neutral-900 hover:bg-neutral-50'
+                  }`}
+                >
+                  <FiShoppingBag className="text-base" />
+                  <span>{isActionDisabled ? 'Out of Stock' : 'Add to Bag'}</span>
+                </button>
+
+                <button
+                  disabled={isActionDisabled}
+                  onClick={handleBuyNow}
+                  className={`py-3.5 rounded-lg text-sm font-medium flex items-center justify-center transition-colors ${
+                    isActionDisabled
+                      ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed'
+                      : 'bg-neutral-900 text-white hover:bg-neutral-800'
+                  }`}
+                >
+                  Buy Now
+                </button>
+              </div>
+
+              <button
+                onClick={handleWhatsAppShare}
+                className="w-full py-3 rounded-lg border border-neutral-200 hover:border-neutral-400 text-neutral-700 text-xs font-medium flex items-center justify-center gap-2 transition-colors"
+              >
+                <FaWhatsapp className="text-base text-emerald-600" />
+                <span>Share on WhatsApp</span>
+              </button>
+            </div>
+
+            {/* Description */}
+            {product.description && (
+              <div className="mt-6 pt-6 border-t border-neutral-100">
+                <h2 className="text-sm font-semibold text-neutral-900 mb-2">Product Details</h2>
+                <p className="text-sm text-neutral-600 leading-relaxed whitespace-pre-line">
+                  {product.description}
+                </p>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Clickable Image & Video Thumbnails Bar */}
-        {mediaSlides.length > 1 && (
-          <div className="flex items-center justify-center gap-3 px-4 mt-4 overflow-x-auto scrollbar-hide py-1">
-            {mediaSlides.map((slide, idx) => {
-              const isActive = idx === activeImageIndex;
-              return (
-                <button
-                  key={idx}
-                  onClick={() => setActiveImageIndex(idx)}
-                  onMouseEnter={() => slide.type === 'image' && setActiveImageIndex(idx)}
-                  className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all duration-200 flex-shrink-0 relative ${isActive
-                    ? 'border-blue-600 ring-4 ring-blue-500/20 scale-105 shadow-md'
-                    : 'border-gray-200 opacity-70 hover:opacity-100 hover:border-gray-300'
-                    }`}
+        {/* Related Items */}
+        {relatedItems.length > 0 && (
+          <section className="mt-12 px-4 md:px-0 pt-8 border-t border-neutral-100">
+            <h2 className="text-base font-semibold text-neutral-900 mb-4">You may also like</h2>
+            <div className="flex gap-3.5 overflow-x-auto pb-2 scrollbar-hide">
+              {relatedItems.map((item) => (
+                <div
+                  key={item._id || item.id}
+                  onClick={() => navigate(`/product/${item._id || item.id}`)}
+                  className="w-36 sm:w-44 shrink-0 cursor-pointer group"
                 >
-                  {slide.type === 'video' ? (
-                    <div className="w-full h-full bg-gray-900 flex flex-col items-center justify-center text-white gap-0.5">
-                      <FiPlay className="text-base" />
-                      <span className="text-[9px] font-bold uppercase">Video</span>
-                    </div>
-                  ) : (
+                  <div className="w-full aspect-[3/4] rounded-lg bg-neutral-100 overflow-hidden">
                     <MediaImage
-                      src={slide.url}
-                      mediaId={slide.mediaId}
-                      alt={`Thumbnail ${idx + 1}`}
-                      className="w-full h-full object-cover"
+                      src={item.thumbnailUrl || item.image}
+                      mediaId={Array.isArray(item.mediaIds) ? item.mediaIds[0] : null}
+                      alt={item.name}
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                     />
-                  )}
-                  {isActive && (
-                    <div className="absolute inset-0 bg-blue-600/10 pointer-events-none" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Details Section */}
-      <div className="px-6 -mt-10 relative z-10 bg-white rounded-t-[40px] pt-8">
-        <div className="flex justify-between items-start mb-4">
-          <div>
-            <span className="text-blue-600 font-bold text-sm uppercase tracking-wider">{product.category}</span>
-            <h1 className="text-2xl font-black text-gray-900 mt-1">{product.name}</h1>
-          </div>
-          <div className="flex flex-col items-end">
-            <div className="text-2xl font-black text-blue-600">₹{product.price}</div>
-            {product.originalPrice && (
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-400 line-through font-bold">₹{product.originalPrice}</span>
-                <span className="text-xs text-green-600 font-black uppercase">
-                  {Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% OFF
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <p className="text-gray-500 leading-relaxed mb-8">
-          {product.description}
-        </p>
-
-        {/* Size Selection */}
-        <div className="mb-8">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-sm font-bold text-gray-800 uppercase tracking-widest">Select Size</h2>
-            <span className="text-xs text-blue-600 font-bold underline cursor-pointer">Size Chart</span>
-          </div>
-          <div className="flex flex-col gap-3">
-            {sizesInfo.map(({ size, stock }) => {
-              const isSelected = selectedSize === size;
-              const isOutOfStock = stock <= 0;
-              const label = formatSizeLabel(size);
-              return (
-                <button
-                  key={size}
-                  disabled={isOutOfStock}
-                  onClick={() => setSelectedSize(size)}
-                  className={`w-full px-6 py-3.5 rounded-full flex items-center justify-between font-medium text-sm md:text-base transition-all border ${isSelected
-                    ? 'bg-black text-white border-black shadow-sm'
-                    : isOutOfStock
-                      ? 'bg-gray-50 text-gray-400 border-gray-300 cursor-not-allowed'
-                      : 'bg-white text-gray-900 border-gray-400 hover:border-black'
-                    }`}
-                >
-                  <span className={isOutOfStock ? 'line-through' : ''}>{label}</span>
-                  {stock > 0 ? (
-                    <span className={`text-xs px-3 py-1 rounded-full font-bold transition-colors ${isSelected
-                      ? 'bg-neutral-800 text-white'
-                      : 'bg-gray-100 text-gray-800'
-                      }`}>
-                      {stock} Left
-                    </span>
-                  ) : (
-                    <span className="text-xs px-3 py-1 rounded-full font-medium bg-gray-100 text-gray-400">
-                      Out of Stock
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-            {sizesInfo.length === 0 && (
-              <span className="text-sm text-gray-400">No sizes available for this item</span>
-            )}
-          </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex flex-col gap-3">
-          <div className="flex gap-4">
-            <button
-              disabled={!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0)}
-              onClick={() => addToCart({ ...product, selectedSize })}
-              className={`flex-1 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 active:scale-95 transition-transform border-2 ${(!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0))
-                ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
-                : 'bg-white border-blue-600 text-blue-600'
-                }`}
-            >
-              <FiShoppingBag className="text-xl" />
-              {(!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0)) ? 'Out of Stock' : 'Add to Cart'}
-            </button>
-
-            <button
-              disabled={!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0)}
-              onClick={handleBuyNow}
-              className={`flex-1 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 active:scale-95 transition-transform shadow-lg ${(!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0))
-                ? 'bg-gray-200 text-gray-400 cursor-not-allowed shadow-none'
-                : 'bg-blue-600 text-white shadow-blue-500/30'
-                }`}
-            >
-              Buy Now
-            </button>
-          </div>
-
-          {/* Direct WhatsApp Share Button */}
-          <button
-            onClick={handleWhatsAppShare}
-            className="w-full bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2.5 shadow-md shadow-emerald-500/20 active:scale-95 transition-all text-sm uppercase tracking-wider cursor-pointer mt-1"
-          >
-            <FaWhatsapp className="text-xl" />
-            Share Product on WhatsApp
-          </button>
-        </div>
-
-        {/* Related Items Section */}
-        <div className="mt-12">
-          <h2 className="text-lg font-bold text-gray-800 mb-6">Related Items</h2>
-          <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
-            {relatedItems.map((item) => (
-              <div
-                key={item._id || item.id}
-                onClick={() => navigate(`/product/${item._id || item.id}`)}
-                className="min-w-[160px] bg-white border border-blue-50 p-3 rounded-2xl flex flex-col gap-2 shadow-sm"
-              >
-                <div className="w-full h-28 rounded-xl bg-blue-50 overflow-hidden">
-                  <MediaImage
-                    src={item.thumbnailUrl || item.image}
-                    mediaId={Array.isArray(item.mediaIds) ? item.mediaIds[0] : null}
-                    alt={item.name}
-                    className="w-full h-full object-cover"
-                  />
+                  </div>
+                  <h3 className="text-xs font-medium text-neutral-900 truncate mt-2">
+                    {item.name}
+                  </h3>
+                  <span className="text-xs font-semibold text-neutral-950">₹{item.price}</span>
                 </div>
-                <h3 className="text-xs font-bold text-gray-800 truncate">{item.name}</h3>
-                <span className="text-xs font-black text-blue-600">₹{item.price}</span>
-              </div>
-            ))}
-            {relatedItems.length === 0 && (
-              <p className="text-gray-400 text-sm">No related items found.</p>
-            )}
-          </div>
-        </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );
 };
 
 export default ProductDetailPage;
-

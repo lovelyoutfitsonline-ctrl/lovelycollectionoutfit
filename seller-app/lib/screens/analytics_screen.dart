@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:intl/intl.dart';
 import '../api_config.dart';
+import '../theme/app_theme.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -14,7 +15,7 @@ class AnalyticsScreen extends StatefulWidget {
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   String _activeView = 'sales'; // 'sales', 'orders', 'products', 'rating'
   String _salesFilter = 'Day'; // 'Day', 'Month', 'Year'
-  
+
   List<dynamic> _orders = [];
   List<dynamic> _products = [];
   List<dynamic> _feedback = [];
@@ -33,21 +34,28 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       final productsRes = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/products'));
       final feedbackRes = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/feedback'));
 
-      if (ordersRes.statusCode == 200 && productsRes.statusCode == 200 && feedbackRes.statusCode == 200) {
-        setState(() {
-          _orders = jsonDecode(ordersRes.body);
-          _products = jsonDecode(productsRes.body);
-          _feedback = jsonDecode(feedbackRes.body);
-          _isLoading = false;
-        });
+      if (ordersRes.statusCode == 200 &&
+          productsRes.statusCode == 200 &&
+          feedbackRes.statusCode == 200) {
+        if (mounted) {
+          setState(() {
+            _orders = jsonDecode(ordersRes.body);
+            _products = jsonDecode(productsRes.body);
+            _feedback = jsonDecode(feedbackRes.body);
+            _isLoading = false;
+          });
+        }
+      } else if (mounted) {
+        setState(() => _isLoading = false);
       }
     } catch (e) {
       debugPrint('Error fetching analytics: $e');
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
-  // Generate dynamic sales sum
   double get _totalSales {
     double sum = 0;
     for (var order in _orders) {
@@ -56,7 +64,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return sum;
   }
 
-  // Generate dynamic store rating
   double get _averageRating {
     if (_feedback.isEmpty) return 0.0;
     double sum = 0;
@@ -66,7 +73,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return sum / _feedback.length;
   }
 
-  // Generate dynamic satisfaction index
   double get _satisfactionPercentage {
     if (_feedback.isEmpty) return 0.0;
     int satisfiedCount = 0;
@@ -78,7 +84,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return (satisfiedCount / _feedback.length) * 100;
   }
 
-  // Get data points for chart
   Map<String, double> _getChartData() {
     if (_salesFilter == 'Day') {
       final data = {
@@ -95,7 +100,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         if (order['orderDate'] != null) {
           try {
             final date = DateTime.parse(order['orderDate']).toLocal();
-            final weekdayIndex = date.weekday - 1; // 0 to 6
+            final weekdayIndex = date.weekday - 1;
             if (weekdayIndex >= 0 && weekdayIndex < 7) {
               final key = weekdays[weekdayIndex];
               final amt = (order['total'] ?? order['totalAmount'] ?? 0).toDouble();
@@ -110,12 +115,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         'Jan': 0.0, 'Feb': 0.0, 'Mar': 0.0, 'Apr': 0.0, 'May': 0.0, 'Jun': 0.0,
         'Jul': 0.0, 'Aug': 0.0, 'Sep': 0.0, 'Oct': 0.0, 'Nov': 0.0, 'Dec': 0.0,
       };
-      final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      final months = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      ];
       for (var order in _orders) {
         if (order['orderDate'] != null) {
           try {
             final date = DateTime.parse(order['orderDate']).toLocal();
-            final monthIndex = date.month - 1; // 0 to 11
+            final monthIndex = date.month - 1;
             if (monthIndex >= 0 && monthIndex < 12) {
               final key = months[monthIndex];
               final amt = (order['total'] ?? order['totalAmount'] ?? 0).toDouble();
@@ -153,146 +161,130 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final salesDisplay = currencyFormat.format(_totalSales);
     final ordersDisplay = _orders.length.toString();
     final productsDisplay = _products.length.toString();
-    final ratingDisplay = _feedback.isNotEmpty ? _averageRating.toStringAsFixed(1) : 'N/A';
+    final ratingDisplay = _feedback.isNotEmpty ? _averageRating.toStringAsFixed(1) : '—';
     final double screenWidth = MediaQuery.of(context).size.width;
 
-
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
-        title: const Text(
-          'Business Analysis',
-          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
+        title: const Text('Analysis'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.borderSubtle),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.black87),
+            icon: const Icon(Icons.refresh_rounded, size: 21),
             onPressed: _fetchData,
+            tooltip: 'Refresh',
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Overview',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  
-
-
-                  // Responsive stat grid: 1 row on wide screens, 2x2 grid on mobile
-                  screenWidth > 850
-                      ? Row(
-                          children: [
-                            Expanded(
-                              child: _buildSelectableStatCard(
-                                title: 'Total Sales',
-                                value: salesDisplay,
-                                icon: Icons.trending_up,
-                                color: Colors.green,
-                                viewKey: 'sales',
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildSelectableStatCard(
-                                title: 'Total Orders',
-                                value: ordersDisplay,
-                                icon: Icons.shopping_cart,
-                                color: Colors.blue,
-                                viewKey: 'orders',
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildSelectableStatCard(
-                                title: 'Store Rating',
-                                value: ratingDisplay,
-                                icon: Icons.star,
-                                color: Colors.orange,
-                                viewKey: 'rating',
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildSelectableStatCard(
-                                title: 'Products',
-                                value: productsDisplay,
-                                icon: Icons.inventory,
-                                color: Colors.purple,
-                                viewKey: 'products',
-                              ),
-                            ),
-                          ],
-                        )
-                      : Column(
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _buildSelectableStatCard(
-                                    title: 'Total Sales',
-                                    value: salesDisplay,
-                                    icon: Icons.trending_up,
-                                    color: Colors.green,
-                                    viewKey: 'sales',
-                                  ),
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+          : RefreshIndicator(
+              color: AppColors.ink,
+              onRefresh: _fetchData,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 140),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    screenWidth > 850
+                        ? Row(
+                            children: [
+                              Expanded(
+                                child: _buildSelectableStatCard(
+                                  title: 'Total Sales',
+                                  value: salesDisplay,
+                                  icon: Icons.payments_outlined,
+                                  viewKey: 'sales',
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: _buildSelectableStatCard(
-                                    title: 'Total Orders',
-                                    value: ordersDisplay,
-                                    icon: Icons.shopping_cart,
-                                    color: Colors.blue,
-                                    viewKey: 'orders',
-                                  ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildSelectableStatCard(
+                                  title: 'Orders',
+                                  value: ordersDisplay,
+                                  icon: Icons.shopping_bag_outlined,
+                                  viewKey: 'orders',
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _buildSelectableStatCard(
-                                    title: 'Store Rating',
-                                    value: ratingDisplay,
-                                    icon: Icons.star,
-                                    color: Colors.orange,
-                                    viewKey: 'rating',
-                                  ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildSelectableStatCard(
+                                  title: 'Rating',
+                                  value: ratingDisplay,
+                                  icon: Icons.star_outline_rounded,
+                                  viewKey: 'rating',
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: _buildSelectableStatCard(
-                                    title: 'Products',
-                                    value: productsDisplay,
-                                    icon: Icons.inventory,
-                                    color: Colors.purple,
-                                    viewKey: 'products',
-                                  ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildSelectableStatCard(
+                                  title: 'Products',
+                                  value: productsDisplay,
+                                  icon: Icons.inventory_2_outlined,
+                                  viewKey: 'products',
                                 ),
-                              ],
-                            ),
-                          ],
-                        ),
-                  const SizedBox(height: 24),
-
-                  // Dynamic analysis detail section below cards
-                  _buildDetailSection(),
-                ],
+                              ),
+                            ],
+                          )
+                        : Column(
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildSelectableStatCard(
+                                      title: 'Total Sales',
+                                      value: salesDisplay,
+                                      icon: Icons.payments_outlined,
+                                      viewKey: 'sales',
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: _buildSelectableStatCard(
+                                      title: 'Orders',
+                                      value: ordersDisplay,
+                                      icon: Icons.shopping_bag_outlined,
+                                      viewKey: 'orders',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildSelectableStatCard(
+                                      title: 'Rating',
+                                      value: ratingDisplay,
+                                      icon: Icons.star_outline_rounded,
+                                      viewKey: 'rating',
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: _buildSelectableStatCard(
+                                      title: 'Products',
+                                      value: productsDisplay,
+                                      icon: Icons.inventory_2_outlined,
+                                      viewKey: 'products',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                    const SizedBox(height: 18),
+                    _buildDetailSection(),
+                  ],
+                ),
               ),
             ),
     );
@@ -302,7 +294,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     required String title,
     required String value,
     required IconData icon,
-    required Color color,
     required String viewKey,
   }) {
     final isSelected = _activeView == viewKey;
@@ -313,49 +304,42 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         });
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.all(16),
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          color: isSelected ? AppColors.ink : AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? color : Colors.transparent,
-            width: 2.0,
+            color: isSelected ? AppColors.ink : AppColors.border,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: isSelected ? color.withOpacity(0.12) : Colors.black.withOpacity(0.02),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: color, size: 20),
+            Icon(
+              icon,
+              color: isSelected ? Colors.white70 : AppColors.inkSecondary,
+              size: 19,
             ),
             const SizedBox(height: 12),
             Text(
               value,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w700,
+                color: isSelected ? Colors.white : AppColors.ink,
+                letterSpacing: -0.4,
               ),
             ),
+            const SizedBox(height: 2),
             Text(
               title,
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.grey[500],
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                color: isSelected ? Colors.white70 : AppColors.inkMuted,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -379,23 +363,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     }
   }
 
-  // 1. Total Sales Graph implementation (Custom animated bar chart)
   Widget _buildSalesGraphView() {
     final chartData = _getChartData();
     final maxValue = chartData.values.reduce((a, b) => a > b ? a : b);
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,19 +382,20 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             children: [
               const Expanded(
                 child: Text(
-                  'Sales & Volume Analytics',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+                  'Revenue',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              
-              // day, month, year sliding switch tabs
               Container(
                 decoration: BoxDecoration(
-                  color: Colors.grey[100],
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(3),
                 child: Row(
                   children: ['Day', 'Month', 'Year'].map((tab) {
                     final isTabActive = _salesFilter == tab;
@@ -428,18 +406,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         });
                       },
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                         decoration: BoxDecoration(
-                          color: isTabActive ? Colors.green[600] : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
+                          color: isTabActive ? AppColors.ink : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           tab,
                           style: TextStyle(
-                            color: isTabActive ? Colors.white : Colors.grey[600],
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                            color: isTabActive ? Colors.white : AppColors.inkSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -450,59 +428,50 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             ],
           ),
           const SizedBox(height: 24),
-
-          // Custom Bar chart drawing
           SizedBox(
-            height: 180,
+            height: 175,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: chartData.entries.map((entry) {
                 final barHeightFactor = maxValue > 0 ? entry.value / maxValue : 0.0;
+                final hasValue = entry.value > 0;
                 return Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      // Tooltip value
                       Text(
-                        entry.value >= 1000 
-                            ? '₹${(entry.value / 1000).toStringAsFixed(1)}k'
-                            : '₹${entry.value.toInt()}',
-                        style: TextStyle(
-                          color: Colors.green[800],
-                          fontWeight: FontWeight.bold,
-                          fontSize: 10,
+                        hasValue
+                            ? (entry.value >= 1000
+                                ? '₹${(entry.value / 1000).toStringAsFixed(1)}k'
+                                : '₹${entry.value.toInt()}')
+                            : '',
+                        style: const TextStyle(
+                          color: AppColors.inkSecondary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 9,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      
-                      // Animated Bar graph
+                      const SizedBox(height: 5),
                       Expanded(
                         child: FractionallySizedBox(
-                          heightFactor: barHeightFactor.clamp(0.05, 1.0),
+                          heightFactor: hasValue ? barHeightFactor.clamp(0.08, 1.0) : 0.04,
                           child: Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 6),
+                            margin: EdgeInsets.symmetric(
+                              horizontal: chartData.length > 7 ? 2.5 : 6,
+                            ),
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.green[400]!,
-                                  Colors.green[700]!,
-                                ],
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                              ),
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                              color: hasValue ? AppColors.ink : AppColors.borderSubtle,
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
                             ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 8),
-                      
-                      // Label
                       Text(
                         entry.key,
                         style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 11,
+                          color: AppColors.inkMuted,
+                          fontSize: 10,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -512,142 +481,122 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               }).toList(),
             ),
           ),
-          const SizedBox(height: 20),
-          const Divider(),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Icon(Icons.lightbulb_outline, color: Colors.green[600], size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Sales are projected to grow by 14% this $_salesFilter based on dynamic purchase data.',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                ),
-              ),
-            ],
+          const SizedBox(height: 16),
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          Text(
+            'Calculated from ${_orders.length} recorded ${_orders.length == 1 ? 'order' : 'orders'} by ${_salesFilter.toLowerCase()}.',
+            style: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
           ),
         ],
       ),
     );
   }
 
-  // 2. Customer orders list display
   Widget _buildOrdersListView() {
     if (_orders.isEmpty) {
-      return _buildEmptyState('No customer orders logged in MongoDB yet.');
+      return _buildEmptyState('No orders received yet.');
     }
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
       ),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Dynamic Customer Orders List',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+          Text(
+            'Orders (${_orders.length})',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: AppColors.ink,
+            ),
           ),
-          const SizedBox(height: 16),
-          ListView.builder(
+          const SizedBox(height: 12),
+          ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: _orders.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final order = _orders[index];
-              final dateString = order['orderDate'] != null 
+              final dateString = order['orderDate'] != null
                   ? DateTime.parse(order['orderDate']).toLocal().toString().split('.')[0]
                   : 'Just now';
               final items = order['items'] as List<dynamic>? ?? [];
               final status = order['status'] ?? 'Processing';
 
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey[100]!),
-                ),
+              return Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                 child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: EdgeInsets.zero,
-                  iconColor: Colors.blue[600],
+                  tilePadding: const EdgeInsets.symmetric(vertical: 4),
+                  childrenPadding: const EdgeInsets.only(bottom: 12),
+                  iconColor: AppColors.ink,
                   title: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
                         'Order #${order['orderId']}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: _getStatusColor(status).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          status,
-                          style: TextStyle(
-                            color: _getStatusColor(status),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 10,
-                          ),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          color: AppColors.ink,
                         ),
                       ),
+                      _statusChip(status),
                     ],
                   ),
-                  subtitle: Text(
-                    '${order['customerName'] ?? 'Guest'} • ₹${order['total'] ?? order['totalAmount']} • $dateString',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w500),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      '${order['customerName'] ?? 'Customer'} · ₹${order['total'] ?? order['totalAmount']} · $dateString',
+                      style: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
+                    ),
                   ),
                   children: [
-                    const Divider(),
-                    const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
+                        const Icon(Icons.location_on_outlined, size: 14, color: AppColors.inkMuted),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            order['customerAddress'] ?? 'Address detailed',
-                            style: const TextStyle(fontSize: 12, color: Colors.grey),
+                            order['customerAddress'] ?? 'No address',
+                            style: const TextStyle(fontSize: 12, color: AppColors.inkSecondary),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    const Text('ORDER ITEMS:', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
-                    const SizedBox(height: 6),
                     ...items.map((item) {
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 6.0),
+                        padding: const EdgeInsets.only(bottom: 4),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              '• ${item['name']} (Size: ${item['size'] ?? 'N/A'})',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                            Expanded(
+                              child: Text(
+                                '${item['name']} · Size ${item['size'] ?? 'N/A'}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.ink,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                             Text(
-                              'Qty: ${item['quantity'] ?? 1}',
-                              style: const TextStyle(fontSize: 12, color: Colors.grey),
+                              'Qty ${item['quantity'] ?? 1}',
+                              style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
                             ),
                           ],
                         ),
                       );
-                    }).toList(),
+                    }),
                   ],
                 ),
               );
@@ -658,83 +607,82 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
-  // 3. Products list display
   Widget _buildProductsListView() {
     if (_products.isEmpty) {
-      return _buildEmptyState('No products logged in MongoDB yet.');
+      return _buildEmptyState('No products in your catalog yet.');
     }
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
       ),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Inventory Products List (One-by-One)',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+          Text(
+            'Catalog Products (${_products.length})',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: AppColors.ink,
+            ),
           ),
-          const SizedBox(height: 16),
-          ListView.builder(
+          const SizedBox(height: 12),
+          ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: _products.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final product = _products[index];
-              return Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.grey[100]!),
-                ),
+              final imgUrl = resolveMediaUrl(
+                (product['thumbnailUrl'] ?? product['image'])?.toString(),
+              );
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[200],
-                        borderRadius: BorderRadius.circular(14),
-                        image: DecorationImage(
-                          image: NetworkImage(product['image'] ?? 'https://images.unsplash.com/photo-1594932224010-74f43a163102?w=500'),
-                          fit: BoxFit.cover,
-                        ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: 48,
+                        height: 56,
+                        color: AppColors.surfaceSubtle,
+                        child: imgUrl.isNotEmpty
+                            ? Image.network(
+                                imgUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.image_outlined,
+                                  size: 20,
+                                  color: AppColors.inkMuted,
+                                ),
+                              )
+                            : const Icon(Icons.image_outlined, size: 20, color: AppColors.inkMuted),
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             product['name'] ?? 'Unnamed Product',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.black87),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w500,
+                              fontSize: 14,
+                              color: AppColors.ink,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.purple.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              product['category'] ?? 'General',
-                              style: const TextStyle(color: Colors.purple, fontSize: 10, fontWeight: FontWeight.bold),
-                            ),
+                          const SizedBox(height: 2),
+                          Text(
+                            product['category'] ?? 'General',
+                            style: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
                           ),
                         ],
                       ),
@@ -742,7 +690,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     const SizedBox(width: 8),
                     Text(
                       '₹${product['price']}',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.blue[600]),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        color: AppColors.ink,
+                      ),
                     ),
                   ],
                 ),
@@ -755,50 +707,60 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   Widget _buildRatingView() {
-    final ratingDisplay = _feedback.isNotEmpty ? '${_averageRating.toStringAsFixed(1)} out of 5' : 'No ratings yet';
+    final ratingDisplay =
+        _feedback.isNotEmpty ? '${_averageRating.toStringAsFixed(1)} / 5.0' : 'No ratings yet';
     final satisfactionDisplay = _feedback.isNotEmpty
-        ? '${_satisfactionPercentage.toStringAsFixed(0)}% of customers are fully satisfied.'
-        : 'Share product catalogs to get customer ratings.';
+        ? '${_satisfactionPercentage.toStringAsFixed(0)}% positive across ${_feedback.length} ${_feedback.length == 1 ? 'review' : 'reviews'}.'
+        : 'Customer reviews and ratings will appear here.';
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Store Quality & Rating',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+            'Store Rating',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(16),
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  color: Colors.orange[50],
-                  shape: BoxShape.circle,
+                  color: AppColors.warningBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.warningBorder),
                 ),
-                child: const Icon(Icons.star, color: Colors.orange, size: 36),
+                child: const Icon(Icons.star_rounded, color: AppColors.warning, size: 24),
               ),
-              const SizedBox(width: 20),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(ratingDisplay, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(satisfactionDisplay, style: TextStyle(color: Colors.grey[600], fontSize: 12)),
-                ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ratingDisplay,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      satisfactionDisplay,
+                      style: const TextStyle(color: AppColors.inkSecondary, fontSize: 12),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -808,28 +770,56 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   Widget _buildEmptyState(String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30.0),
-        child: Text(
-          message,
-          style: const TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.w500),
-          textAlign: TextAlign.center,
-        ),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Text(
+        message,
+        style: const TextStyle(color: AppColors.inkMuted, fontSize: 13),
+        textAlign: TextAlign.center,
       ),
     );
   }
 
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'Processing':
-        return Colors.blue;
-      case 'Packed':
-        return Colors.orange;
-      case 'Shipped':
-        return Colors.green;
-      default:
-        return Colors.grey;
-    }
+  Widget _statusChip(String status) {
+    final s = status.toLowerCase();
+    final isSuccess = s == 'shipped' || s == 'delivered';
+    final isWarning = s == 'packed';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: isSuccess
+            ? AppColors.successBg
+            : isWarning
+                ? AppColors.warningBg
+                : AppColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: isSuccess
+              ? AppColors.successBorder
+              : isWarning
+                  ? AppColors.warningBorder
+                  : AppColors.border,
+        ),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          color: isSuccess
+              ? AppColors.success
+              : isWarning
+                  ? AppColors.warning
+                  : AppColors.inkSecondary,
+          fontWeight: FontWeight.w600,
+          fontSize: 11,
+        ),
+      ),
+    );
   }
 }

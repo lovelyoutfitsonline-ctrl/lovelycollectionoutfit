@@ -5,11 +5,11 @@ const FALLBACK_SVG =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">' +
-      '<rect width="400" height="400" fill="#EFF6FF"/>' +
-      '<rect x="135" y="135" width="130" height="100" rx="16" stroke="#93C5FD" stroke-width="8"/>' +
-      '<circle cx="170" cy="170" r="10" fill="#93C5FD"/>' +
-      '<path d="M148 220L185 186L215 212L236 194L255 220" stroke="#60A5FA" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<text x="200" y="275" text-anchor="middle" fill="#64748B" font-family="sans-serif" font-size="16" font-weight="600">Image Unavailable</text>' +
+      '<rect width="400" height="400" fill="#F5F5F5"/>' +
+      '<rect x="140" y="140" width="120" height="92" rx="10" stroke="#D4D4D4" stroke-width="5"/>' +
+      '<circle cx="174" cy="172" r="8" fill="#D4D4D4"/>' +
+      '<path d="M154 218L188 188L216 212L236 196L252 218" stroke="#A3A3A3" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<text x="200" y="268" text-anchor="middle" fill="#737373" font-family="sans-serif" font-size="14" font-weight="500">Image Unavailable</text>' +
     '</svg>'
   );
 

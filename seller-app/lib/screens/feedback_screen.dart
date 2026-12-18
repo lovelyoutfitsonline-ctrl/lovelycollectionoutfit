@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'feedback_chat_screen.dart';
 import '../api_config.dart';
+import '../theme/app_theme.dart';
 
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({super.key});
@@ -25,49 +26,80 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     try {
       final response = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/feedback'));
       if (response.statusCode == 200) {
-        setState(() {
-          _feedbackList = jsonDecode(response.body);
-          _isLoading = false;
-        });
+        if (mounted) {
+          setState(() {
+            _feedbackList = jsonDecode(response.body);
+            _isLoading = false;
+          });
+        }
+      } else if (mounted) {
+        setState(() => _isLoading = false);
       }
     } catch (e) {
-      print('Error fetching feedback: $e');
-      setState(() => _isLoading = false);
+      debugPrint('Error fetching feedback: $e');
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
-        title: const Text(
-          'Customer Feedback',
-          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
+        title: const Text('Feedback'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.borderSubtle),
         ),
+        actions: [
+          IconButton(
+            onPressed: _fetchFeedback,
+            icon: const Icon(Icons.refresh_rounded, size: 21),
+            tooltip: 'Refresh',
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
           : _feedbackList.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.chat_bubble_outline, size: 64, color: Colors.grey),
-                      SizedBox(height: 16),
+              ? RefreshIndicator(
+                  color: AppColors.ink,
+                  onRefresh: _fetchFeedback,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(24),
+                    children: const [
+                      SizedBox(height: 120),
+                      Icon(Icons.chat_bubble_outline_rounded, size: 36, color: AppColors.inkMuted),
+                      SizedBox(height: 12),
                       Text(
-                        'No messages received yet',
-                        style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+                        'No messages yet',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Customer messages and order inquiries will appear here.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.inkMuted, fontSize: 12),
                       ),
                     ],
                   ),
                 )
               : RefreshIndicator(
+                  color: AppColors.ink,
                   onRefresh: _fetchFeedback,
                   child: ListView.builder(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
                     itemCount: _feedbackList.length,
                     itemBuilder: (context, index) {
                       return _buildFeedbackCard(context, _feedbackList[index]);
@@ -78,111 +110,139 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   }
 
   Widget _buildFeedbackCard(BuildContext context, dynamic feedback) {
-    final customerName = feedback['customerName'] ?? 'Anonymous';
-    final feedbackText = feedback['comment'] ?? '';
+    final customerName = (feedback['customerName'] ?? 'Customer').toString();
+    final feedbackText = (feedback['comment'] ?? '').toString();
     final hasReply = feedback['reply'] != null && feedback['reply'].toString().isNotEmpty;
     final timeStr = feedback['createdAt'] != null
         ? DateTime.parse(feedback['createdAt']).toLocal().toString().split('.')[0]
         : 'Just now';
+    final initials = customerName.length >= 2
+        ? customerName.substring(0, 2).toUpperCase()
+        : (customerName.isNotEmpty ? customerName.toUpperCase() : 'C');
 
-    return InkWell(
-      onTap: () async {
-        final result = await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => FeedbackChatScreen(
-              feedbackId: feedback['_id'] ?? '',
-              customerName: customerName,
-              initialFeedback: feedbackText,
-              reply: feedback['reply'] ?? '',
-              time: timeStr,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: () async {
+            final result = await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => FeedbackChatScreen(
+                  feedbackId: feedback['_id'] ?? '',
+                  customerName: customerName,
+                  initialFeedback: feedbackText,
+                  reply: feedback['reply'] ?? '',
+                  time: timeStr,
+                ),
+              ),
+            );
+            if (result == true) {
+              _fetchFeedback();
+            }
+          },
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
             ),
-          ),
-        );
-        if (result == true) {
-          _fetchFeedback();
-        }
-      },
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 20),
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.02),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  backgroundColor: Colors.blue[50],
-                  child: Text(
-                    customerName.isNotEmpty ? customerName.substring(0, 2).toUpperCase() : 'C',
-                    style: TextStyle(color: Colors.blue[600], fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        customerName,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      Row(
-                        children: List.generate(
-                          5,
-                          (i) => Icon(
-                            Icons.star,
-                            size: 14,
-                            color: i < (feedback['rating'] ?? 5) ? Colors.orange : Colors.grey[300],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                Row(
                   children: [
-                    Text(
-                      timeStr.split(' ')[0],
-                      style: const TextStyle(color: Colors.grey, fontSize: 11),
-                    ),
-                    if (hasReply) ...[
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.green[50],
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'Replied',
-                          style: TextStyle(color: Colors.green[700], fontSize: 9, fontWeight: FontWeight.bold),
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        initials,
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
                         ),
                       ),
-                    ],
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            customerName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: List.generate(
+                              5,
+                              (i) => Icon(
+                                Icons.star_rounded,
+                                size: 13,
+                                color: i < (feedback['rating'] ?? 5)
+                                    ? AppColors.warning
+                                    : AppColors.border,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          timeStr.split(' ')[0],
+                          style: const TextStyle(color: AppColors.inkMuted, fontSize: 11),
+                        ),
+                        if (hasReply) ...[
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.successBg,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: AppColors.successBorder),
+                            ),
+                            child: const Text(
+                              'Replied',
+                              style: TextStyle(
+                                color: AppColors.success,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  feedbackText,
+                  style: const TextStyle(
+                    color: AppColors.inkSecondary,
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              feedbackText,
-              style: const TextStyle(color: Colors.black87, fontSize: 14),
-            ),
-          ],
+          ),
         ),
       ),
     );

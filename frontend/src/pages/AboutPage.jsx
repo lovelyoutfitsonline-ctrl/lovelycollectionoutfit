@@ -2,14 +2,12 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FiChevronLeft,
-  FiShield,
-  FiTag,
-  FiTruck,
-  FiMessageCircle,
-  FiFileText,
-  FiRefreshCw,
+  FiPhone,
+  FiChevronRight,
   FiExternalLink,
-  FiChevronRight
+  FiMapPin,
+  FiFileText,
+  FiRefreshCw
 } from 'react-icons/fi';
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa';
 
@@ -18,177 +16,194 @@ const logo = '/image_imgupscaler.ai_V1_Fast__2K-removebg-preview-Photoroom.png';
 const AboutPage = () => {
   const navigate = useNavigate();
 
-  const highlights = [
-    {
-      icon: FiShield,
-      title: '100% Quality Guaranteed',
-      description: 'Every outfit is brand new, authentic, and carefully inspected before dispatch.',
-      bg: 'bg-emerald-50',
-      color: 'text-emerald-600',
-    },
-    {
-      icon: FiTag,
-      title: 'Unbeatable Combo Deals',
-      description: 'Shop exclusive budget collections and value combos like 3 pcs for ₹500 and 4 shirts for ₹999.',
-      bg: 'bg-blue-50',
-      color: 'text-blue-600',
-    },
-    {
-      icon: FiTruck,
-      title: 'Reliable Online Delivery',
-      description: 'We operate 100% online with fast order processing and reliable doorstep shipping.',
-      bg: 'bg-indigo-50',
-      color: 'text-indigo-600',
-    },
-    {
-      icon: FiMessageCircle,
-      title: 'Direct Customer Support',
-      description: 'Reach our team directly via WhatsApp or in-app order chat for quick assistance.',
-      bg: 'bg-amber-50',
-      color: 'text-amber-600',
-    },
-  ];
-
   return (
-    <div className="w-full min-h-screen bg-white pb-28 font-sans">
-      {/* Header */}
-      <div className="flex items-center gap-4 px-6 pt-6 mb-6">
-        <button
-          onClick={() => navigate(-1)}
-          className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center hover:bg-blue-100 active:scale-95 transition-all"
-          title="Go Back"
-        >
-          <FiChevronLeft className="text-blue-600 text-xl" />
-        </button>
-        <h1 className="text-2xl font-bold text-gray-800">About Us</h1>
-      </div>
+    <div className="w-full min-h-screen bg-white pb-24">
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
+        <div className="max-w-2xl mx-auto px-4 h-14 flex items-center gap-2">
+          <button
+            onClick={() => navigate(-1)}
+            className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+            aria-label="Go Back"
+          >
+            <FiChevronLeft className="text-xl" />
+          </button>
+          <h1 className="text-[16px] font-semibold text-neutral-950">About Us</h1>
+        </div>
+      </header>
 
-      <div className="px-6 max-w-2xl mx-auto space-y-6">
-        {/* Brand Hero Card */}
-        <div className="bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-700 rounded-[30px] p-6 text-white shadow-xl shadow-blue-500/20 relative overflow-hidden">
-          <div className="absolute -top-10 -right-10 w-36 h-36 bg-white/10 rounded-full blur-2xl"></div>
-          <div className="absolute -bottom-10 -left-10 w-36 h-36 bg-cyan-300/20 rounded-full blur-2xl"></div>
-
-          <div className="relative z-10 flex flex-col items-center text-center">
-            <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center overflow-hidden shadow-lg mb-4 p-1">
-              <img src={logo} alt="Lovely Outfits Logo" className="w-full h-full object-contain scale-[2.0]" />
-            </div>
-            <h2 className="text-2xl font-black tracking-tight uppercase">
-              <span>𝐋𝐨𝐯𝐞𝐥𝐲 </span>
-              <span className="text-cyan-200">𝐎𝐮𝐭𝐟𝐢𝐭𝐬</span>
+      <div className="max-w-2xl mx-auto px-4 pt-6 space-y-8">
+        {/* Clean Brand Intro */}
+        <section className="flex items-center gap-4 pb-6 border-b border-neutral-100">
+          <div className="w-16 h-16 rounded-xl bg-neutral-50 border border-neutral-200/80 flex items-center justify-center overflow-hidden shrink-0">
+            <img
+              src={logo}
+              alt="Lovelyoutfits"
+              className="w-full h-full object-contain scale-[1.8]"
+            />
+          </div>
+          <div>
+            <h2 className="text-xl text-neutral-950 tracking-wide">
+              𝐋𝐨𝐯𝐞𝐥𝐲𝐨𝐮𝐭𝐟𝐢𝐭
             </h2>
-            <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-blue-100 mt-1">
-              Premium Fashion Marketplace
-            </p>
-            <p className="text-xs text-blue-50/95 leading-relaxed mt-4 max-w-md font-medium">
-              Welcome to 𝐋𝐨𝐯𝐞𝐥𝐲 𝐎𝐮𝐭𝐟𝐢𝐭𝐬 — your trusted online destination for stylish, trendy, and affordable fashion. We bring quality-checked outfits directly to your doorstep at unbeatable prices.
+            <p className="text-xs text-neutral-500 mt-0.5">
+              Name: <span className="text-neutral-800 font-medium">Dharun</span> · Since 2024
             </p>
           </div>
-        </div>
+        </section>
 
-        {/* Highlights Grid */}
-        <div>
-          <h3 className="text-base font-extrabold text-gray-800 mb-3">Why Shop With Us</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {highlights.map((item, idx) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={idx}
-                  className="p-4 rounded-2xl bg-white border border-blue-50 shadow-[0_4px_15px_rgba(59,130,246,0.06)] flex items-start gap-3"
-                >
-                  <div className={`w-11 h-11 rounded-2xl ${item.bg} flex items-center justify-center flex-shrink-0`}>
-                    <Icon className={`${item.color} text-xl`} />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-gray-800">{item.title}</h4>
-                    <p className="text-xs text-gray-500 leading-relaxed mt-1">{item.description}</p>
-                  </div>
+        {/* Address & Business Information */}
+        <section>
+          <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-400 mb-3">
+            Address & Business Information
+          </h3>
+          <div className="border border-neutral-200/80 rounded-xl p-4 space-y-3 bg-neutral-50/40">
+            <div className="flex items-start gap-2.5 text-sm text-neutral-700 leading-relaxed">
+              <span className="w-1.5 h-1.5 rounded-full bg-neutral-900 mt-2 shrink-0" />
+              <p>We are currently operating as an online store.</p>
+            </div>
+            <div className="flex items-start gap-2.5 text-sm text-neutral-700 leading-relaxed">
+              <FiMapPin className="text-neutral-500 text-base mt-0.5 shrink-0" />
+              <p>
+                Direct purchases and hand delivery are available in{' '}
+                <span className="font-semibold text-neutral-950">Rayarpalayam</span>.
+              </p>
+            </div>
+            <div className="flex items-start gap-2.5 text-sm text-neutral-700 leading-relaxed">
+              <span className="w-1.5 h-1.5 rounded-full bg-neutral-900 mt-2 shrink-0" />
+              <p>
+                Successfully serving customers since{' '}
+                <span className="font-semibold text-neutral-950">2024</span>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Contact Details */}
+        <section>
+          <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-400 mb-3">
+            Contact Details
+          </h3>
+          <div className="border border-neutral-200/80 rounded-xl divide-y divide-neutral-100 overflow-hidden">
+            <a
+              href="tel:9150446886"
+              className="flex items-center justify-between px-4 py-3.5 hover:bg-neutral-50 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <FiPhone className="text-lg text-neutral-700" />
+                <div>
+                  <p className="text-xs text-neutral-400">Contact</p>
+                  <p className="text-sm font-semibold text-neutral-950">9150446886</p>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+              </div>
+              <FiChevronRight className="text-neutral-400 text-base" />
+            </a>
 
-        {/* Connect With Us */}
-        <div>
-          <h3 className="text-base font-extrabold text-gray-800 mb-3">Connect With Us</h3>
-          <div className="grid grid-cols-2 gap-3">
+            <a
+              href="https://wa.me/919150446886"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between px-4 py-3.5 hover:bg-neutral-50 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <FaWhatsapp className="text-lg text-emerald-600" />
+                <div>
+                  <p className="text-xs text-neutral-400">WhatsApp</p>
+                  <p className="text-sm font-semibold text-neutral-950">9150446886</p>
+                </div>
+              </div>
+              <FiExternalLink className="text-neutral-400 text-sm" />
+            </a>
+          </div>
+        </section>
+
+        {/* Customer Support */}
+        <section>
+          <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-400 mb-3">
+            Customer Support
+          </h3>
+          <div className="border border-neutral-200/80 rounded-xl p-4 space-y-4">
+            <p className="text-sm text-neutral-600 leading-relaxed">
+              If you have any questions, issues, or concerns regarding your order, please feel free
+              to contact us through WhatsApp. We are always happy to help!
+            </p>
+            <a
+              href="https://wa.me/919150446886"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium transition-colors"
+            >
+              <FaWhatsapp className="text-base text-emerald-400" />
+              <span>Message on WhatsApp</span>
+            </a>
+          </div>
+        </section>
+
+        {/* Community & Social */}
+        <section>
+          <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-400 mb-3">
+            Community
+          </h3>
+          <div className="border border-neutral-200/80 rounded-xl divide-y divide-neutral-100 overflow-hidden">
             <a
               href="https://chat.whatsapp.com/CwdrdHZ5XYsK8DMOikyws0"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between p-4 rounded-2xl bg-emerald-50 border border-emerald-100 hover:bg-emerald-100/70 active:scale-95 transition-all"
+              className="flex items-center justify-between px-4 py-3.5 hover:bg-neutral-50 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
-                  <FaWhatsapp className="text-xl" />
-                </div>
-                <div>
-                  <p className="text-xs font-extrabold text-emerald-950">WhatsApp</p>
-                  <p className="text-[10px] font-medium text-emerald-700">Join Group</p>
-                </div>
+                <FaWhatsapp className="text-lg text-emerald-600" />
+                <span className="text-sm font-medium text-neutral-900">WhatsApp Group</span>
               </div>
-              <FiExternalLink className="text-emerald-600 text-sm shrink-0" />
+              <FiExternalLink className="text-neutral-400 text-sm" />
             </a>
 
             <a
               href="https://www.instagram.com/lovely_mens_collection?igsh=MWpoMnVlczRyOHE2Nw=="
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between p-4 rounded-2xl bg-pink-50 border border-pink-100 hover:bg-pink-100/70 active:scale-95 transition-all"
+              className="flex items-center justify-between px-4 py-3.5 hover:bg-neutral-50 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 text-white flex items-center justify-center shadow-sm">
-                  <FaInstagram className="text-xl" />
-                </div>
-                <div>
-                  <p className="text-xs font-extrabold text-pink-950">Instagram</p>
-                  <p className="text-[10px] font-medium text-pink-700">Follow Us</p>
-                </div>
+                <FaInstagram className="text-lg text-pink-600" />
+                <span className="text-sm font-medium text-neutral-900">Instagram</span>
               </div>
-              <FiExternalLink className="text-pink-600 text-sm shrink-0" />
+              <FiExternalLink className="text-neutral-400 text-sm" />
             </a>
           </div>
-        </div>
+        </section>
 
         {/* Store Policies */}
-        <div>
-          <h3 className="text-base font-extrabold text-gray-800 mb-3">Store Policies</h3>
-          <div className="bg-white border border-blue-50 rounded-2xl shadow-[0_4px_15px_rgba(59,130,246,0.06)] divide-y divide-gray-100 overflow-hidden">
+        <section>
+          <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-400 mb-3">
+            Store Policies
+          </h3>
+          <div className="border border-neutral-200/80 rounded-xl divide-y divide-neutral-100 overflow-hidden">
             <button
               onClick={() => navigate('/terms')}
-              className="w-full flex items-center justify-between p-4 hover:bg-blue-50/40 transition-colors text-left"
+              className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-neutral-50 transition-colors text-left"
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <FiFileText className="text-lg" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-gray-800">Terms & Conditions</p>
-                  <p className="text-[11px] text-gray-500">Order rules, damaged product & return terms</p>
-                </div>
+                <FiFileText className="text-base text-neutral-600" />
+                <span className="text-sm font-medium text-neutral-900">Terms & Conditions</span>
               </div>
-              <FiChevronRight className="text-gray-400 text-lg" />
+              <FiChevronRight className="text-neutral-400 text-base" />
             </button>
 
             <button
               onClick={() => navigate('/policy')}
-              className="w-full flex items-center justify-between p-4 hover:bg-blue-50/40 transition-colors text-left"
+              className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-neutral-50 transition-colors text-left"
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                  <FiRefreshCw className="text-lg" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-gray-800">Return & Exchange Policy</p>
-                  <p className="text-[11px] text-gray-500">Unboxing video & exchange guidelines</p>
-                </div>
+                <FiRefreshCw className="text-base text-neutral-600" />
+                <span className="text-sm font-medium text-neutral-900">
+                  Return & Exchange Policy
+                </span>
               </div>
-              <FiChevronRight className="text-gray-400 text-lg" />
+              <FiChevronRight className="text-neutral-400 text-base" />
             </button>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

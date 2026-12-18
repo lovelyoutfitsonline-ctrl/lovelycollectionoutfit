@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'screens/main_screen.dart';
+import 'package:flutter/services.dart';
 import 'screens/splash_screen.dart';
 import 'api_config.dart';
+import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ApiConfig.init();
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarColor: AppColors.canvas,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
   runApp(const SellerApp());
 }
 
@@ -15,20 +23,11 @@ class SellerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseTextTheme = Theme.of(context).textTheme;
     return MaterialApp(
-      title: 'Lovely Outfits Partner',
+      title: '${AppTheme.brandName} Partner',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2563EB),
-          primary: const Color(0xFF2563EB),
-        ),
-        textTheme: GoogleFonts.outfitTextTheme(baseTextTheme),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light(context),
       home: const SplashScreen(),
     );
   }
 }
-

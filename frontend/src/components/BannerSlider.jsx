@@ -18,14 +18,14 @@ const BannerSlider = () => {
   const fetchBanners = useCallback(async () => {
     try {
       const response = await axios.get(`${API_BASE_URL}/banners`);
-      const fixedBanners = response.data.map(banner => ({
+      const fixedBanners = response.data.map((banner) => ({
         ...banner,
-        image: fixBannerUrl(banner.image)
+        image: fixBannerUrl(banner.image),
       }));
       setBanners(fixedBanners);
       setCurrentIndex((prev) => (fixedBanners.length > 0 && prev >= fixedBanners.length ? 0 : prev));
     } catch (error) {
-      console.error("Error fetching banners:", error);
+      console.error('Error fetching banners:', error);
     } finally {
       setLoading(false);
     }
@@ -55,11 +55,7 @@ const BannerSlider = () => {
   }, [banners.length]);
 
   if (loading) {
-    return (
-      <div className="w-full h-[300px] rounded-[35px] bg-blue-50 animate-pulse flex items-center justify-center">
-        <span className="text-blue-200 font-black italic">LOVELY OFFERS</span>
-      </div>
-    );
+    return <div className="w-full aspect-[16/10] max-h-[300px] rounded-xl bg-neutral-100 animate-pulse" />;
   }
 
   if (banners.length === 0) {
@@ -67,12 +63,13 @@ const BannerSlider = () => {
   }
 
   return (
-    <div className="w-full h-[300px] rounded-[35px] overflow-hidden shadow-2xl shadow-blue-500/20 relative group">
+    <div className="w-full aspect-[16/10] max-h-[320px] rounded-xl overflow-hidden bg-neutral-100 relative">
       {banners.map((banner, index) => (
         <div
           key={banner._id || banner.id || index}
-          className={`absolute inset-0 w-full h-full transition-all duration-1000 ease-in-out transform ${index === currentIndex ? 'opacity-100 scale-100 translate-x-0' : 'opacity-0 scale-105 translate-x-full'
-            } ${banner.bgColor || 'bg-gradient-to-r from-blue-600 to-sky-400'} flex items-center justify-center text-center`}
+          className={`absolute inset-0 w-full h-full transition-opacity duration-700 ease-out ${
+            index === currentIndex ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+          }`}
         >
           {banner.image && (
             <MediaImage
@@ -80,23 +77,23 @@ const BannerSlider = () => {
               mediaId={banner.mediaId || null}
               alt={banner.title || 'Offer Banner'}
               eager={index === 0}
-              className="absolute inset-0 w-full h-full object-cover"
+              className="w-full h-full object-cover"
             />
           )}
         </div>
       ))}
 
-      {/* Indicators */}
       {banners.length > 1 && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 z-20">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-20">
           {banners.map((_, index) => (
             <button
               key={index}
               type="button"
               onClick={() => setCurrentIndex(index)}
-              aria-label={`Banner ${index + 1}`}
-              className={`h-1.5 rounded-full transition-all duration-500 ${index === currentIndex ? 'w-8 bg-white' : 'w-2 bg-white/40'
-                }`}
+              aria-label={`Slide ${index + 1}`}
+              className={`h-1 rounded-full transition-all duration-300 ${
+                index === currentIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/50'
+              }`}
             />
           ))}
         </div>

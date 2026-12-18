@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../api_config.dart';
+import '../theme/app_theme.dart';
 
 class FeedbackChatScreen extends StatefulWidget {
   final String feedbackId;
@@ -31,29 +32,31 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
   @override
   void initState() {
     super.initState();
-    // Add the initial feedback as the first message from the customer
     _messages.add({
       'isSeller': false,
       'text': widget.initialFeedback,
       'time': widget.time,
     });
-    // Add the seller's reply if it already exists
     if (widget.reply.isNotEmpty) {
       _messages.add({
         'isSeller': true,
         'text': widget.reply,
-        'time': 'Saved Reply',
+        'time': 'Saved reply',
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
   }
 
   Future<void> _sendMessage() async {
     if (_messageController.text.trim().isEmpty || _isSending) return;
 
     final replyText = _messageController.text.trim();
-    setState(() {
-      _isSending = true;
-    });
+    setState(() => _isSending = true);
 
     try {
       final response = await http.put(
@@ -63,54 +66,83 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
       );
 
       if (response.statusCode == 200) {
-        setState(() {
-          _messages.add({
-            'isSeller': true,
-            'text': replyText,
-            'time': 'Just now',
+        if (mounted) {
+          setState(() {
+            _messages.add({
+              'isSeller': true,
+              'text': replyText,
+              'time': 'Just now',
+            });
           });
-        });
-        _messageController.clear();
-        Navigator.pop(context, true); // Pop with success to refresh lists!
+          _messageController.clear();
+          Navigator.pop(context, true);
+        }
       } else {
         throw Exception('Failed to send reply');
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error replying: $e'), backgroundColor: Colors.red),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error replying: $e'), backgroundColor: AppColors.danger),
+        );
+      }
     } finally {
-      setState(() {
-        _isSending = false;
-      });
+      if (mounted) {
+        setState(() => _isSending = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final initials = widget.customerName.length >= 2
+        ? widget.customerName.substring(0, 2).toUpperCase()
+        : (widget.customerName.isNotEmpty ? widget.customerName.toUpperCase() : 'C');
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 1,
+        backgroundColor: AppColors.surface,
+        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.borderSubtle),
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
           onPressed: () => Navigator.pop(context),
         ),
+        titleSpacing: 0,
         title: Row(
           children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: Colors.blue[50],
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
               child: Text(
-                widget.customerName.isNotEmpty ? widget.customerName.substring(0, 2).toUpperCase() : 'C',
-                style: TextStyle(color: Colors.blue[600], fontWeight: FontWeight.bold, fontSize: 14),
+                initials,
+                style: const TextStyle(
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
               ),
             ),
-            const SizedBox(width: 12),
-            Text(
-              widget.customerName,
-              style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 16),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                widget.customerName,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                ),
+              ),
             ),
           ],
         ),
@@ -119,12 +151,15 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
         children: [
           Expanded(
             child: ListView.builder(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               itemCount: _messages.length,
               itemBuilder: (context, index) {
                 final message = _messages[index];
-                final isSeller = message['isSeller'];
-                return _buildMessageBubble(message['text'], message['time'], isSeller);
+                return _buildMessageBubble(
+                  message['text'],
+                  message['time'],
+                  message['isSeller'],
+                );
               },
             ),
           ),
@@ -138,27 +173,20 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
     return Align(
       alignment: isSeller ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 16),
+        margin: const EdgeInsets.only(bottom: 12),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
+          maxWidth: MediaQuery.of(context).size.width * 0.78,
         ),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: isSeller ? Colors.blue[600] : Colors.white,
+          color: isSeller ? AppColors.ink : AppColors.surface,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(20),
-            topRight: const Radius.circular(20),
-            bottomLeft: isSeller ? const Radius.circular(20) : const Radius.circular(4),
-            bottomRight: isSeller ? const Radius.circular(4) : const Radius.circular(20),
+            topLeft: const Radius.circular(14),
+            topRight: const Radius.circular(14),
+            bottomLeft: isSeller ? const Radius.circular(14) : const Radius.circular(4),
+            bottomRight: isSeller ? const Radius.circular(4) : const Radius.circular(14),
           ),
-          boxShadow: [
-            if (!isSeller)
-              BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 5,
-                offset: const Offset(0, 2),
-              ),
-          ],
+          border: isSeller ? null : Border.all(color: AppColors.border),
         ),
         child: Column(
           crossAxisAlignment: isSeller ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -166,15 +194,16 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
             Text(
               text,
               style: TextStyle(
-                color: isSeller ? Colors.white : Colors.black87,
-                fontSize: 15,
+                color: isSeller ? Colors.white : AppColors.ink,
+                fontSize: 14,
+                height: 1.4,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               time,
               style: TextStyle(
-                color: isSeller ? Colors.blue[100] : Colors.grey[500],
+                color: isSeller ? Colors.white54 : AppColors.inkMuted,
                 fontSize: 10,
               ),
             ),
@@ -186,52 +215,53 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
 
   Widget _buildMessageInput() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
-          ),
-        ],
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.borderSubtle)),
       ),
       child: SafeArea(
+        top: false,
         child: Row(
           children: [
             Expanded(
               child: TextField(
                 controller: _messageController,
                 maxLines: null,
+                style: const TextStyle(fontSize: 14, color: AppColors.ink),
                 decoration: InputDecoration(
-                  hintText: 'Type your reply...',
-                  hintStyle: TextStyle(color: Colors.grey[400]),
+                  hintText: 'Write a reply...',
+                  hintStyle: const TextStyle(color: AppColors.inkMuted, fontSize: 14),
                   filled: true,
-                  fillColor: Colors.grey[50],
+                  fillColor: AppColors.surfaceSubtle,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide.none,
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.blue[600],
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                icon: _isSending
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: ElevatedButton(
+                onPressed: _isSending ? null : _sendMessage,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.ink,
+                  foregroundColor: Colors.white,
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  elevation: 0,
+                ),
+                child: _isSending
                     ? const SizedBox(
-                        width: 20,
-                        height: 20,
+                        width: 18,
+                        height: 18,
                         child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                       )
-                    : const Icon(Icons.send, color: Colors.white, size: 20),
-                onPressed: _isSending ? null : _sendMessage,
+                    : const Icon(Icons.send_rounded, size: 18),
               ),
             ),
           ],

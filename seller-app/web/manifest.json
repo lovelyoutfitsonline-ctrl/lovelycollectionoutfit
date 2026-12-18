@@ -1,11 +1,11 @@
 {
-    "name": "seller_app",
-    "short_name": "seller_app",
+    "name": "𝐋𝐨𝐯𝐞𝐥𝐲𝐨𝐮𝐭𝐟𝐢𝐭 Partner",
+    "short_name": "𝐋𝐨𝐯𝐞𝐥𝐲𝐨𝐮𝐭𝐟𝐢𝐭",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#ffffff",
+    "theme_color": "#ffffff",
+    "description": "𝐋𝐨𝐯𝐞𝐥𝐲𝐨𝐮𝐭𝐟𝐢𝐭 Partner Dashboard",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

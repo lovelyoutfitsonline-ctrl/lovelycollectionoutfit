@@ -1,70 +1,82 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiChevronLeft, FiTag } from 'react-icons/fi';
+import { FiChevronLeft, FiArrowRight } from 'react-icons/fi';
 
 const OffersPage = () => {
   const navigate = useNavigate();
 
   const handleBannerClick = (offerType) => {
-    // Redirect to products listing page with query parameter for that offer
     navigate(`/products?offer=${offerType}`);
   };
 
+  const offers = [
+    {
+      code: 'COMBO300',
+      title: 'Any 4 Shirts for ₹999',
+      subtitle: 'Mix and match from our ₹300 combo collection.',
+      image: '/combo300_banner.png',
+      alt: '4 Shirts for 999',
+    },
+    {
+      code: 'COMBO200',
+      title: 'Any 3 Items for ₹500',
+      subtitle: 'Value pack picks from our ₹200 everyday collection.',
+      image: '/combo200_banner.png',
+      alt: '3 Shirts for 500',
+    },
+  ];
+
   return (
-    <div className="w-full min-h-screen bg-gradient-to-b from-blue-50/50 via-white to-white pb-32">
+    <div className="w-full min-h-screen bg-white pb-24">
       {/* Header */}
-      <div className="flex items-center gap-4 px-6 pt-6 mb-8">
-        <button 
-          onClick={() => navigate(-1)} 
-          className="w-10 h-10 rounded-full bg-white border border-blue-100 flex items-center justify-center shadow-sm active:scale-95 transition-transform"
-        >
-          <FiChevronLeft className="text-blue-600 text-xl" />
-        </button>
-        <h1 className="text-2xl font-black text-gray-800 flex items-center gap-2">
-          <FiTag className="text-green-500 animate-pulse" />
-          Exclusive Offers
-        </h1>
-      </div>
-
-      {/* Promos Banners Stack */}
-      <div className="px-6 flex flex-col gap-8">
-        {/* Banner 1: COMBO300 (4 Shirts 999) */}
-        <div className="relative w-full h-[260px] rounded-[32px] overflow-hidden shadow-2xl shadow-blue-500/10 border border-white/60 group">
-          <img 
-            src="/combo300_banner.png" 
-            alt="4 Shirts for 999" 
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" 
-          />
-          {/* Frosted bottom center overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent flex flex-col justify-end items-center pb-8">
-            {/* Mirror-Morphism Button */}
-            <button 
-              onClick={() => handleBannerClick('COMBO300')}
-              className="bg-white/20 backdrop-blur-xl border border-white/40 shadow-[0_8px_32px_0_rgba(0,0,0,0.3)] text-white hover:bg-white/30 active:scale-95 hover:scale-105 transition-all duration-300 font-black text-xs uppercase tracking-[0.2em] px-10 py-4 rounded-full flex items-center justify-center"
-            >
-              Shop Now
-            </button>
-          </div>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
+        <div className="max-w-3xl mx-auto px-4 h-14 flex items-center gap-2">
+          <button
+            onClick={() => navigate(-1)}
+            className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+            aria-label="Go Back"
+          >
+            <FiChevronLeft className="text-xl" />
+          </button>
+          <h1 className="text-[16px] font-semibold text-neutral-950">Offers</h1>
         </div>
+      </header>
 
-        {/* Banner 2: COMBO200 (3 Shirts 500) */}
-        <div className="relative w-full h-[260px] rounded-[32px] overflow-hidden shadow-2xl shadow-blue-500/10 border border-white/60 group">
-          <img 
-            src="/combo200_banner.png" 
-            alt="3 Shirts for 500" 
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" 
-          />
-          {/* Frosted bottom center overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent flex flex-col justify-end items-center pb-8">
-            {/* Mirror-Morphism Button */}
-            <button 
-              onClick={() => handleBannerClick('COMBO200')}
-              className="bg-white/20 backdrop-blur-xl border border-white/40 shadow-[0_8px_32px_0_rgba(0,0,0,0.3)] text-white hover:bg-white/30 active:scale-95 hover:scale-105 transition-all duration-300 font-black text-xs uppercase tracking-[0.2em] px-10 py-4 rounded-full flex items-center justify-center"
-            >
-              Shop Now
-            </button>
-          </div>
-        </div>
+      <div className="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+        {offers.map((offer) => (
+          <article
+            key={offer.code}
+            onClick={() => handleBannerClick(offer.code)}
+            className="group border border-neutral-200/80 rounded-xl overflow-hidden bg-white cursor-pointer hover:border-neutral-400 transition-colors"
+          >
+            <div className="w-full aspect-[16/10] bg-neutral-100 overflow-hidden">
+              <img
+                src={offer.image}
+                alt={offer.alt}
+                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+              />
+            </div>
+            <div className="p-4 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-sm sm:text-base font-semibold text-neutral-950">
+                  {offer.title}
+                </h2>
+                <p className="text-xs text-neutral-500 mt-0.5">{offer.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleBannerClick(offer.code);
+                }}
+                className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-neutral-900 group-hover:bg-neutral-800 text-white text-xs font-medium transition-colors"
+              >
+                <span>Shop</span>
+                <FiArrowRight className="text-xs" />
+              </button>
+            </div>
+          </article>
+        ))}
       </div>
     </div>
   );

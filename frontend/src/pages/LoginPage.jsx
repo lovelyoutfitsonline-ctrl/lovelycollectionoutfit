@@ -1,7 +1,7 @@
 import React, { useState, useContext } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { FiUser, FiMapPin, FiPhone, FiArrowRight, FiShield } from 'react-icons/fi';
+import { FiChevronLeft, FiArrowRight, FiShield } from 'react-icons/fi';
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -26,132 +26,158 @@ const LoginPage = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (formData.name && formData.phone && formData.address && formData.pincode) {
-      login(formData); 
+      login(formData);
       navigate(redirectTarget);
     } else {
-      alert('Please fill in all required customer details (Name, Mobile NO, Address, Pincode)');
+      alert('Please fill in all required details (Name, Phone Number, Address, Pincode)');
     }
   };
 
+  const inputClass =
+    'w-full px-3.5 py-2.5 bg-white border border-neutral-200 focus:border-neutral-900 rounded-lg outline-none text-sm text-neutral-900 placeholder-neutral-400 transition-colors';
+
   return (
-    <div className="w-full min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100/70 flex flex-col items-center justify-center py-8 px-5 font-sans relative overflow-hidden">
-      
-      {/* Background Decorative Glass Glow Orbs */}
-      <div className="w-96 h-96 bg-blue-400/20 rounded-full blur-3xl absolute -top-24 -left-24 animate-pulse pointer-events-none"></div>
-      <div className="w-80 h-80 bg-blue-600/15 rounded-full blur-3xl absolute -bottom-16 -right-16 pointer-events-none"></div>
+    <div className="w-full min-h-screen bg-white flex flex-col">
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
+        <div className="max-w-md mx-auto px-4 h-14 flex items-center gap-2">
+          <button
+            onClick={() => navigate(-1)}
+            className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+            aria-label="Go Back"
+          >
+            <FiChevronLeft className="text-xl" />
+          </button>
+          <span className="text-[15px] font-semibold text-neutral-950">Delivery Details</span>
+        </div>
+      </header>
 
-      {/* Aesthetic White & Blue Glassmorphism Container */}
-      <div className="w-full max-w-md bg-white/80 backdrop-blur-2xl border border-white/80 rounded-[40px] p-7 md:p-8 shadow-[0_25px_60px_rgba(37,99,235,0.14)] space-y-6 relative z-10">
-        
-        {/* Top Handle Bar */}
-        <div className="w-14 h-1.5 bg-blue-200/80 rounded-full mx-auto mb-1"></div>
-
-        {/* Title Section */}
-        <div className="text-center space-y-1">
-          <h1 className="text-2xl font-black text-[#1e3a8a] uppercase tracking-tight">Customer Registration</h1>
-          <p className="text-blue-600/90 text-xs font-bold uppercase tracking-wider">
-            Enter your details to place order
+      <div className="w-full max-w-md mx-auto px-5 py-7 flex-grow">
+        <div className="mb-6">
+          <p className="text-sm text-neutral-500">
+            𝐋𝐨𝐯𝐞𝐥𝐲𝐨𝐮𝐭𝐟𝐢𝐭
+          </p>
+          <h1 className="text-xl font-semibold text-neutral-950 mt-1">
+            Where should we deliver?
+          </h1>
+          <p className="text-xs text-neutral-500 mt-1">
+            Enter your contact and shipping address to place or track orders.
           </p>
         </div>
 
-        {/* Aesthetic Form with White & Blue Glassmorphism Inputs */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          
-          {/* 1. Full Name Input */}
-          <div className="relative group">
-            <FiUser className="absolute left-6 top-1/2 -translate-y-1/2 text-blue-600 text-xl pointer-events-none transition-transform group-focus-within:scale-110" />
+          <div>
+            <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+              Full Name <span className="text-red-500">*</span>
+            </label>
             <input
               name="name"
               type="text"
-              placeholder="Full Name"
-              className="w-full pl-16 pr-6 py-4.5 bg-blue-50/70 border border-blue-200/80 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 rounded-full outline-none transition-all font-extrabold text-slate-800 placeholder-blue-400/80 text-base shadow-sm"
+              placeholder="Your full name"
+              className={inputClass}
               value={formData.name}
               onChange={handleChange}
               required
             />
           </div>
 
-          {/* 2. Phone Number / Mobile NO Input */}
-          <div className="relative group">
-            <FiPhone className="absolute left-6 top-1/2 -translate-y-1/2 text-blue-600 text-xl pointer-events-none transition-transform group-focus-within:scale-110" />
+          <div>
+            <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+              Phone Number <span className="text-red-500">*</span>
+            </label>
             <input
               name="phone"
               type="tel"
-              placeholder="Phone Number"
-              className="w-full pl-16 pr-6 py-4.5 bg-blue-50/70 border border-blue-200/80 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 rounded-full outline-none transition-all font-extrabold text-slate-800 placeholder-blue-400/80 text-base shadow-sm"
+              placeholder="10-digit mobile number"
+              className={inputClass}
               value={formData.phone}
               onChange={handleChange}
               required
             />
           </div>
 
-          {/* 3. Delivery / Shipping Address Textarea */}
-          <div className="relative group">
-            <FiMapPin className="absolute left-6 top-5 text-blue-600 text-xl pointer-events-none transition-transform group-focus-within:scale-110" />
+          <div>
+            <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+              Shipping Address <span className="text-red-500">*</span>
+            </label>
             <textarea
               name="address"
-              placeholder="Shipping Address"
+              placeholder="House no, building, street, area"
               rows="2"
-              className="w-full pl-16 pr-6 py-4 bg-blue-50/70 border border-blue-200/80 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 rounded-3xl outline-none transition-all font-extrabold text-slate-800 placeholder-blue-400/80 text-base resize-none shadow-sm"
+              className={`${inputClass} resize-none`}
               value={formData.address}
               onChange={handleChange}
               required
-            ></textarea>
+            />
           </div>
 
-          {/* 4. City & Town / State Grid */}
           <div className="grid grid-cols-2 gap-3">
-            <input
-              name="city"
-              type="text"
-              placeholder="City & Town"
-              className="w-full px-6 py-4 bg-blue-50/70 border border-blue-200/80 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 rounded-full outline-none transition-all font-extrabold text-slate-800 placeholder-blue-400/80 text-base shadow-sm"
-              value={formData.city}
-              onChange={handleChange}
-            />
-            <input
-              name="state"
-              type="text"
-              placeholder="State"
-              className="w-full px-6 py-4 bg-blue-50/70 border border-blue-200/80 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 rounded-full outline-none transition-all font-extrabold text-slate-800 placeholder-blue-400/80 text-base shadow-sm"
-              value={formData.state}
-              onChange={handleChange}
-            />
+            <div>
+              <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                City / Town
+              </label>
+              <input
+                name="city"
+                type="text"
+                placeholder="City"
+                className={inputClass}
+                value={formData.city}
+                onChange={handleChange}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-neutral-700 mb-1.5">State</label>
+              <input
+                name="state"
+                type="text"
+                placeholder="State"
+                className={inputClass}
+                value={formData.state}
+                onChange={handleChange}
+              />
+            </div>
           </div>
 
-          {/* 5. Pincode / Landmark Grid */}
           <div className="grid grid-cols-2 gap-3">
-            <input
-              name="pincode"
-              type="text"
-              placeholder="Pincode"
-              className="w-full px-6 py-4 bg-blue-50/70 border border-blue-200/80 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 rounded-full outline-none transition-all font-extrabold text-slate-800 placeholder-blue-400/80 text-base shadow-sm"
-              value={formData.pincode}
-              onChange={handleChange}
-              required
-            />
-            <input
-              name="landmark"
-              type="text"
-              placeholder="Landmark"
-              className="w-full px-6 py-4 bg-blue-50/70 border border-blue-200/80 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 rounded-full outline-none transition-all font-extrabold text-slate-800 placeholder-blue-400/80 text-base shadow-sm"
-              value={formData.landmark}
-              onChange={handleChange}
-            />
+            <div>
+              <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                Pincode <span className="text-red-500">*</span>
+              </label>
+              <input
+                name="pincode"
+                type="text"
+                placeholder="6-digit pincode"
+                className={inputClass}
+                value={formData.pincode}
+                onChange={handleChange}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-neutral-700 mb-1.5">Landmark</label>
+              <input
+                name="landmark"
+                type="text"
+                placeholder="Optional"
+                className={inputClass}
+                value={formData.landmark}
+                onChange={handleChange}
+              />
+            </div>
           </div>
 
-          {/* 6. Glowing Blue Pill Action Button */}
           <button
             type="submit"
-            className="w-full bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] hover:from-[#1d4ed8] hover:to-[#1e40af] text-white font-black py-5 rounded-full shadow-[0_12px_30px_rgba(37,99,235,0.38)] hover:shadow-[0_16px_35px_rgba(37,99,235,0.48)] active:scale-95 transition-all flex items-center justify-center gap-3 uppercase tracking-wider text-xl cursor-pointer mt-6"
+            className="w-full bg-neutral-900 hover:bg-neutral-800 text-white font-medium py-3.5 rounded-lg text-sm flex items-center justify-center gap-2 transition-colors mt-2"
           >
-            Get Started <FiArrowRight className="text-xl" />
+            <span>Continue</span>
+            <FiArrowRight className="text-base" />
           </button>
         </form>
 
-        <div className="flex items-center justify-center gap-1.5 text-blue-600/90 text-xs font-bold uppercase tracking-widest pt-2">
+        <div className="flex items-center justify-center gap-1.5 text-neutral-400 text-xs mt-6">
           <FiShield className="text-sm" />
-          <span>100% Safe & Secure Registration</span>
+          <span>Your address is only used to deliver and track your orders.</span>
         </div>
       </div>
     </div>
@@ -159,5 +185,3 @@ const LoginPage = () => {
 };
 
 export default LoginPage;
-
-

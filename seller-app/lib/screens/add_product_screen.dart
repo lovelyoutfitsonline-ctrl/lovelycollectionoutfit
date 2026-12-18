@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import '../api_config.dart';
+import '../theme/app_theme.dart';
 
 class AddProductScreen extends StatefulWidget {
   final bool isEditing;
@@ -22,10 +22,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
   List<String> _categories = ['+ Add New Category'];
   String _selectedCategory = '+ Add New Category';
 
-  List<XFile> _productImageFiles = [];
-  List<Uint8List> _productImageBytesList = [];
-  List<String> _existingImageUrls = [];
-  List<String> _existingMediaIds = [];
+  final List<XFile> _productImageFiles = [];
+  final List<Uint8List> _productImageBytesList = [];
+  final List<String> _existingImageUrls = [];
+  final List<String> _existingMediaIds = [];
   XFile? _productVideoFile;
   Uint8List? _productVideoBytes;
   String? _existingVideoUrl;
@@ -33,10 +33,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
   String _uploadStatusText = '';
   XFile? _categoryImageFile;
   Uint8List? _categoryImageBytes;
-  bool _isMediaHovered = false;
 
   bool _isOfferProduct = false;
   String _selectedOfferType = 'COMBO300';
+  bool _isLoading = false;
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
@@ -48,14 +48,14 @@ class _AddProductScreenState extends State<AddProductScreen> {
   void initState() {
     super.initState();
     _fetchCategories();
-    
+
     if (widget.isEditing && widget.product != null) {
       _nameController.text = widget.product!['name'] ?? '';
       _descController.text = widget.product!['description'] ?? '';
       _priceController.text = widget.product!['price']?.toString() ?? '';
       _originalPriceController.text = widget.product!['originalPrice']?.toString() ?? '';
       _selectedCategory = widget.product!['category'] ?? '';
-      
+
       if (widget.product!['images'] != null && widget.product!['images'] is List) {
         final rawImgs = widget.product!['images'] as List;
         for (var img in rawImgs) {
@@ -64,7 +64,9 @@ class _AddProductScreenState extends State<AddProductScreen> {
           }
         }
       }
-      if (_existingImageUrls.isEmpty && widget.product!['image'] != null && widget.product!['image'].toString().isNotEmpty) {
+      if (_existingImageUrls.isEmpty &&
+          widget.product!['image'] != null &&
+          widget.product!['image'].toString().isNotEmpty) {
         _existingImageUrls.add(widget.product!['image'].toString());
       }
       if (widget.product!['mediaIds'] is List) {
@@ -83,7 +85,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
         final vId = widget.product!['videoMediaId'];
         _existingVideoMediaId = vId is Map ? vId['_id']?.toString() : vId.toString();
       }
-      
+
       final combo = widget.product!['combo_group'];
       if (combo != null && combo != 'null' && combo.toString().isNotEmpty) {
         _isOfferProduct = true;
@@ -126,33 +128,34 @@ class _AddProductScreenState extends State<AddProductScreen> {
       final response = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/categories'));
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
-        setState(() {
-          _categories = data.map((c) => c['name'] as String).toList();
-          _categories.add('+ Add New Category');
-          if (_selectedCategory == '+ Add New Category' || _selectedCategory.isEmpty) {
-            if (_categories.length > 1) {
-              _selectedCategory = _categories[0];
-            } else {
-              _selectedCategory = '+ Add New Category';
+        if (mounted) {
+          setState(() {
+            _categories = data.map((c) => c['name'] as String).toList();
+            _categories.add('+ Add New Category');
+            if (_selectedCategory == '+ Add New Category' || _selectedCategory.isEmpty) {
+              if (_categories.length > 1) {
+                _selectedCategory = _categories[0];
+              } else {
+                _selectedCategory = '+ Add New Category';
+              }
+            } else if (!_categories.contains(_selectedCategory) && _selectedCategory.isNotEmpty) {
+              _categories.insert(0, _selectedCategory);
             }
-          } else if (!_categories.contains(_selectedCategory) && _selectedCategory.isNotEmpty) {
-             _categories.insert(0, _selectedCategory);
-          }
-        });
+          });
+        }
       }
     } catch (e) {
-      print('Error fetching categories: $e');
-      setState(() {
-        if (!_categories.contains('+ Add New Category')) {
-          _categories = ['+ Add New Category'];
-        }
-        _selectedCategory = '+ Add New Category';
-      });
+      debugPrint('Error fetching categories: $e');
+      if (mounted) {
+        setState(() {
+          if (!_categories.contains('+ Add New Category')) {
+            _categories = ['+ Add New Category'];
+          }
+          _selectedCategory = '+ Add New Category';
+        });
+      }
     }
   }
-
-
-  bool _isLoading = false;
 
   Future<void> _pickProductImages() async {
     final ImagePicker picker = ImagePicker();
@@ -161,20 +164,24 @@ class _AddProductScreenState extends State<AddProductScreen> {
       if (selected.isNotEmpty) {
         for (var image in selected) {
           final bytes = await image.readAsBytes();
-          setState(() {
-            _productImageFiles.add(image);
-            _productImageBytesList.add(bytes);
-          });
+          if (mounted) {
+            setState(() {
+              _productImageFiles.add(image);
+              _productImageBytesList.add(bytes);
+            });
+          }
         }
       }
     } catch (e) {
       final XFile? single = await picker.pickImage(source: ImageSource.gallery);
       if (single != null) {
         final bytes = await single.readAsBytes();
-        setState(() {
-          _productImageFiles.add(single);
-          _productImageBytesList.add(bytes);
-        });
+        if (mounted) {
+          setState(() {
+            _productImageFiles.add(single);
+            _productImageBytesList.add(bytes);
+          });
+        }
       }
     }
   }
@@ -185,10 +192,12 @@ class _AddProductScreenState extends State<AddProductScreen> {
       final XFile? video = await picker.pickVideo(source: ImageSource.gallery);
       if (video != null) {
         final bytes = await video.readAsBytes();
-        setState(() {
-          _productVideoFile = video;
-          _productVideoBytes = bytes;
-        });
+        if (mounted) {
+          setState(() {
+            _productVideoFile = video;
+            _productVideoBytes = bytes;
+          });
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -236,7 +245,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
 
     if (_existingImageUrls.isEmpty && _productImageFiles.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please add at least one product image')),
+        const SnackBar(content: Text('Please add at least one product photo')),
       );
       return;
     }
@@ -247,14 +256,14 @@ class _AddProductScreenState extends State<AddProductScreen> {
     });
 
     try {
-      List<String> finalImageUrls = List<String>.from(_existingImageUrls);
-      List<String> finalMediaIds = List<String>.from(_existingMediaIds);
+      final List<String> finalImageUrls = List<String>.from(_existingImageUrls);
+      final List<String> finalMediaIds = List<String>.from(_existingMediaIds);
       String? primaryThumbnailUrl;
 
       if (_productImageFiles.isNotEmpty && _productImageBytesList.isNotEmpty) {
         for (int i = 0; i < _productImageFiles.length; i++) {
           setState(() {
-            _uploadStatusText = 'Uploading image ${i + 1} of ${_productImageFiles.length}...';
+            _uploadStatusText = 'Uploading photo ${i + 1} of ${_productImageFiles.length}...';
           });
           final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
           final request = http.MultipartRequest('POST', uploadUri);
@@ -294,7 +303,6 @@ class _AddProductScreenState extends State<AddProductScreen> {
         }
       }
 
-      // Upload optional product video to Google Drive (PRODUCT_VIDEOS)
       String? finalVideoUrl = _existingVideoUrl;
       String? finalVideoMediaId = _existingVideoMediaId;
       if (_productVideoFile != null && _productVideoBytes != null) {
@@ -327,15 +335,15 @@ class _AddProductScreenState extends State<AddProductScreen> {
       }
 
       setState(() {
-        _uploadStatusText = 'Saving product details...';
+        _uploadStatusText = 'Saving product...';
       });
 
       final primaryImageUrl = finalImageUrls.first;
 
-      final url = widget.isEditing 
+      final url = widget.isEditing
           ? '${ApiConfig.baseUrl}/api/products/${widget.product!['_id']}'
           : '${ApiConfig.baseUrl}/api/products';
-          
+
       final sizesPayload = _selectedSizes.map((size) {
         final stockVal = int.tryParse(_sizeStockControllers[size]?.text ?? '0') ?? 0;
         return {
@@ -373,10 +381,12 @@ class _AddProductScreenState extends State<AddProductScreen> {
             );
 
       if (response.statusCode == 201 || response.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(widget.isEditing ? 'Product updated!' : 'Product added successfully!'), backgroundColor: Colors.green),
-        );
-        Navigator.pop(context, true); // Return true to indicate success
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(widget.isEditing ? 'Product updated' : 'Product published')),
+          );
+          Navigator.pop(context, true);
+        }
       } else {
         String errMsg = 'Failed to save product';
         try {
@@ -390,94 +400,154 @@ class _AddProductScreenState extends State<AddProductScreen> {
         throw Exception(errMsg);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.danger),
+        );
+      }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
-        title: Text(
-          widget.isEditing ? 'Edit Product' : 'Add New Product',
-          style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
+        title: Text(widget.isEditing ? 'Edit Product' : 'New Product'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.borderSubtle),
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 36),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildMediaSection(),
-            const SizedBox(height: 32),
-            _buildTextField('Product Name', 'e.g. Premium Linen Shirt', controller: _nameController),
-            const SizedBox(height: 20),
-            _buildCategoryDropdown(),
-            const SizedBox(height: 20),
-            _buildTextField('Description', 'Describe your product...', maxLines: 4, controller: _descController),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(child: _buildTextField('Price (₹)', '999', controller: _priceController, isNumber: true)),
-                const SizedBox(width: 16),
-                Expanded(child: _buildTextField('Original Price (₹)', '1999', controller: _originalPriceController, isNumber: true)),
-              ],
+            _sectionCard(child: _buildMediaSection()),
+            const SizedBox(height: 14),
+            _sectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Product Details',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink),
+                  ),
+                  const SizedBox(height: 14),
+                  _buildTextField('Product name', 'e.g. Linen Casual Shirt', controller: _nameController),
+                  const SizedBox(height: 14),
+                  _buildCategoryDropdown(),
+                  const SizedBox(height: 14),
+                  _buildTextField(
+                    'Description',
+                    'Fabric, fit, and care details...',
+                    maxLines: 4,
+                    controller: _descController,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 24),
-            _buildOfferSection(),
-            const SizedBox(height: 32),
-            Text(
-              'Available Sizes',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            const SizedBox(height: 14),
+            _sectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Pricing & Offers',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildTextField('Selling price (₹)', '999',
+                            controller: _priceController, isNumber: true),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildTextField('Original MRP (₹)', '1499',
+                            controller: _originalPriceController, isNumber: true),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _buildOfferSection(),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            _buildSizeSelector(),
-            const SizedBox(height: 40),
+            const SizedBox(height: 14),
+            _sectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Sizes & Stock',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildSizeSelector(),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
             SizedBox(
               width: double.infinity,
+              height: 50,
               child: ElevatedButton(
                 onPressed: _isLoading ? null : _publishProduct,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue[600],
+                  backgroundColor: AppColors.ink,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   elevation: 0,
                 ),
-                child: _isLoading 
-                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                child: _isLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
                     : Text(
-                        widget.isEditing ? 'Update Product' : 'Publish Product',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        widget.isEditing ? 'Save Changes' : 'Publish Product',
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                       ),
               ),
             ),
-            const SizedBox(height: 20),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildOfferSection() {
+  Widget _sectionCard({required Widget child}) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.green[50]?.withOpacity(0.3),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: _isOfferProduct ? Colors.green[400]! : Colors.grey[300]!,
-          width: 2,
-        ),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _buildOfferSection() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _isOfferProduct ? AppColors.ink : AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,35 +555,25 @@ class _AddProductScreenState extends State<AddProductScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
+              const Row(
                 children: [
-                  Icon(
-                    Icons.local_offer_outlined,
-                    color: _isOfferProduct ? Colors.green[600] : Colors.grey[600],
-                  ),
-                  const SizedBox(width: 8),
+                  Icon(Icons.local_offer_outlined, size: 18, color: AppColors.ink),
+                  SizedBox(width: 8),
                   Text(
-                    'Add to Offer Page',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: _isOfferProduct ? Colors.green[800] : Colors.grey[800],
-                    ),
+                    'Include in combo offer',
+                    style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: AppColors.ink),
                   ),
                 ],
               ),
               Switch(
                 value: _isOfferProduct,
-                activeColor: Colors.green[600],
+                activeTrackColor: AppColors.ink,
+                activeThumbColor: Colors.white,
                 onChanged: (value) {
                   setState(() {
                     _isOfferProduct = value;
                     if (_isOfferProduct) {
-                      if (_selectedOfferType == 'COMBO300') {
-                        _priceController.text = '300';
-                      } else {
-                        _priceController.text = '200';
-                      }
+                      _priceController.text = _selectedOfferType == 'COMBO300' ? '300' : '200';
                     }
                   });
                 },
@@ -521,46 +581,39 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ],
           ),
           if (_isOfferProduct) ...[
-            const Divider(height: 24),
-            Text(
-              'Select Offer Type',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-                color: Colors.grey[700],
-              ),
+            const Divider(height: 18),
+            const Text(
+              'Offer group',
+              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: AppColors.inkSecondary),
             ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.grey[300]!),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.border),
               ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   isExpanded: true,
                   value: _selectedOfferType,
+                  style: const TextStyle(color: AppColors.ink, fontSize: 13),
                   items: const [
                     DropdownMenuItem(
                       value: 'COMBO300',
-                      child: Text('4 Shirts for ₹999 (Any ₹300 product)'),
+                      child: Text('4 Shirts for ₹999 (₹300 item)'),
                     ),
                     DropdownMenuItem(
                       value: 'COMBO200',
-                      child: Text('3 Shirts for ₹500 (Any ₹200 product)'),
+                      child: Text('3 Shirts for ₹500 (₹200 item)'),
                     ),
                   ],
                   onChanged: (value) {
                     if (value != null) {
                       setState(() {
                         _selectedOfferType = value;
-                        if (_selectedOfferType == 'COMBO300') {
-                          _priceController.text = '300';
-                        } else {
-                          _priceController.text = '200';
-                        }
+                        _priceController.text = _selectedOfferType == 'COMBO300' ? '300' : '200';
                       });
                     }
                   },
@@ -582,64 +635,57 @@ class _AddProductScreenState extends State<AddProductScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Product Images (Multiple)',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.grey[800]),
+            const Text(
+              'Media',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.ink),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.blue[50],
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.blue[200]!),
-              ),
-              child: Text(
-                '$totalImagesCount ${totalImagesCount == 1 ? 'Photo' : 'Photos'}',
-                style: TextStyle(color: Colors.blue[800], fontWeight: FontWeight.bold, fontSize: 12),
-              ),
+            Text(
+              '$totalImagesCount ${totalImagesCount == 1 ? 'photo' : 'photos'}',
+              style: const TextStyle(color: AppColors.inkMuted, fontSize: 12, fontWeight: FontWeight.w500),
             ),
           ],
         ),
         const SizedBox(height: 12),
         SizedBox(
-          height: 140,
+          height: 132,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              // Existing Images
               ...List.generate(_existingImageUrls.length, (index) {
-                final url = _existingImageUrls[index];
+                final url = resolveMediaUrl(_existingImageUrls[index]);
                 return Container(
-                  width: 120,
-                  margin: const EdgeInsets.only(right: 12),
+                  width: 106,
+                  margin: const EdgeInsets.only(right: 10),
                   child: Stack(
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(10),
                         child: Image.network(
                           url,
-                          width: 120,
-                          height: 140,
+                          width: 106,
+                          height: 132,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Container(
-                            color: Colors.grey[200],
-                            child: const Icon(Icons.broken_image, color: Colors.grey),
+                            color: AppColors.surfaceSubtle,
+                            child: const Center(
+                              child: Icon(Icons.broken_image_outlined, color: AppColors.inkMuted),
+                            ),
                           ),
                         ),
                       ),
                       if (index == 0 && _productImageFiles.isEmpty)
                         Positioned(
-                          top: 8,
-                          left: 8,
+                          top: 6,
+                          left: 6,
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.blue[600],
-                              borderRadius: BorderRadius.circular(6),
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(4),
                             ),
                             child: const Text(
-                              'MAIN',
-                              style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                              'Cover',
+                              style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w500),
                             ),
                           ),
                         ),
@@ -647,18 +693,14 @@ class _AddProductScreenState extends State<AddProductScreen> {
                         top: 6,
                         right: 6,
                         child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _existingImageUrls.removeAt(index);
-                            });
-                          },
+                          onTap: () => setState(() => _existingImageUrls.removeAt(index)),
                           child: Container(
                             padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Colors.black54,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.65),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.close, color: Colors.white, size: 16),
+                            child: const Icon(Icons.close_rounded, color: Colors.white, size: 13),
                           ),
                         ),
                       ),
@@ -666,47 +708,35 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   ),
                 );
               }),
-
-              // Newly Selected Files
               ...List.generate(_productImageFiles.length, (index) {
                 final file = _productImageFiles[index];
                 final bytes = _productImageBytesList[index];
                 final isMain = _existingImageUrls.isEmpty && index == 0;
 
                 return Container(
-                  width: 120,
-                  margin: const EdgeInsets.only(right: 12),
+                  width: 106,
+                  margin: const EdgeInsets.only(right: 10),
                   child: Stack(
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(10),
                         child: kIsWeb
-                            ? Image.memory(
-                                bytes,
-                                width: 120,
-                                height: 140,
-                                fit: BoxFit.cover,
-                              )
-                            : Image.file(
-                                File(file.path),
-                                width: 120,
-                                height: 140,
-                                fit: BoxFit.cover,
-                              ),
+                            ? Image.memory(bytes, width: 106, height: 132, fit: BoxFit.cover)
+                            : Image.file(File(file.path), width: 106, height: 132, fit: BoxFit.cover),
                       ),
                       if (isMain)
                         Positioned(
-                          top: 8,
-                          left: 8,
+                          top: 6,
+                          left: 6,
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.blue[600],
-                              borderRadius: BorderRadius.circular(6),
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(4),
                             ),
                             child: const Text(
-                              'MAIN',
-                              style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                              'Cover',
+                              style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w500),
                             ),
                           ),
                         ),
@@ -722,11 +752,11 @@ class _AddProductScreenState extends State<AddProductScreen> {
                           },
                           child: Container(
                             padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Colors.black54,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.65),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.close, color: Colors.white, size: 16),
+                            child: const Icon(Icons.close_rounded, color: Colors.white, size: 13),
                           ),
                         ),
                       ),
@@ -734,32 +764,30 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   ),
                 );
               }),
-
-              // Add Image Card Button
               InkWell(
                 onTap: _pickProductImages,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  width: 120,
-                  height: 140,
+                  width: 106,
+                  height: 132,
                   decoration: BoxDecoration(
-                    color: Colors.blue[50]?.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.blue[300]!, width: 2, style: BorderStyle.solid),
+                    color: AppColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  child: Column(
+                  child: const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.add_photo_alternate_outlined, size: 32, color: Colors.blue[600]),
-                      const SizedBox(height: 6),
+                      Icon(Icons.add_photo_alternate_outlined, size: 24, color: AppColors.ink),
+                      SizedBox(height: 6),
                       Text(
-                        '+ Add Photos',
-                        style: TextStyle(color: Colors.blue[700], fontWeight: FontWeight.bold, fontSize: 13),
+                        'Add Photos',
+                        style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Select multiple',
-                        style: TextStyle(color: Colors.grey, fontSize: 10),
+                      SizedBox(height: 2),
+                      Text(
+                        'Multiple',
+                        style: TextStyle(color: AppColors.inkMuted, fontSize: 10),
                       ),
                     ],
                   ),
@@ -768,18 +796,18 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         // Optional Product Video Picker
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.indigo[50]?.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.indigo[100]!),
+            color: AppColors.canvas,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(
             children: [
-              Icon(Icons.videocam_outlined, color: Colors.indigo[600], size: 22),
+              const Icon(Icons.videocam_outlined, color: AppColors.inkSecondary, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -790,25 +818,26 @@ class _AddProductScreenState extends State<AddProductScreen> {
                           ? _productVideoFile!.name
                           : (_existingVideoUrl != null && _existingVideoUrl!.isNotEmpty)
                               ? 'Product video attached'
-                              : 'Product Video (Optional)',
+                              : 'Product video (optional)',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w500,
                         fontSize: 13,
-                        color: Colors.indigo[900],
+                        color: AppColors.ink,
                       ),
                     ),
                     Text(
                       _productVideoBytes != null
-                          ? 'Video • ${_formatFileSize(_productVideoBytes!.length)}'
-                          : 'MP4 / WebM stored in Google Drive',
-                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                          ? _formatFileSize(_productVideoBytes!.length)
+                          : 'MP4 or WebM',
+                      style: const TextStyle(fontSize: 11, color: AppColors.inkMuted),
                     ),
                   ],
                 ),
               ),
-              if (_productVideoFile != null || (_existingVideoUrl != null && _existingVideoUrl!.isNotEmpty))
+              if (_productVideoFile != null ||
+                  (_existingVideoUrl != null && _existingVideoUrl!.isNotEmpty))
                 IconButton(
                   tooltip: 'Remove Video',
                   onPressed: () {
@@ -819,15 +848,17 @@ class _AddProductScreenState extends State<AddProductScreen> {
                       _existingVideoMediaId = null;
                     });
                   },
-                  icon: Icon(Icons.close, color: Colors.red[600], size: 18),
+                  icon: const Icon(Icons.close_rounded, color: AppColors.danger, size: 18),
                 ),
               TextButton(
                 onPressed: _pickProductVideo,
+                style: TextButton.styleFrom(foregroundColor: AppColors.ink),
                 child: Text(
-                  (_productVideoFile != null || (_existingVideoUrl != null && _existingVideoUrl!.isNotEmpty))
+                  (_productVideoFile != null ||
+                          (_existingVideoUrl != null && _existingVideoUrl!.isNotEmpty))
                       ? 'Replace'
-                      : 'Add Video',
-                  style: TextStyle(color: Colors.indigo[700], fontWeight: FontWeight.bold),
+                      : 'Add',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                 ),
               ),
             ],
@@ -837,11 +868,11 @@ class _AddProductScreenState extends State<AddProductScreen> {
           const SizedBox(height: 12),
           Row(
             children: [
-              const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
               const SizedBox(width: 10),
               Text(
                 _uploadStatusText,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.blue[700]),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.inkSecondary),
               ),
             ],
           ),
@@ -850,30 +881,27 @@ class _AddProductScreenState extends State<AddProductScreen> {
     );
   }
 
-  Widget _buildTextField(String label, String hint, {int maxLines = 1, TextEditingController? controller, bool isNumber = false}) {
+  Widget _buildTextField(
+    String label,
+    String hint, {
+    int maxLines = 1,
+    TextEditingController? controller,
+    bool isNumber = false,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.grey[700]),
+          style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: AppColors.inkSecondary),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         TextField(
           controller: controller,
           maxLines: maxLines,
           keyboardType: isNumber ? TextInputType.number : TextInputType.text,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(color: Colors.grey[400]),
-            filled: true,
-            fillColor: Colors.grey[50],
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.all(16),
-          ),
+          style: const TextStyle(fontSize: 14, color: AppColors.ink),
+          decoration: AppTheme.inputDecoration(hintText: hint),
         ),
       ],
     );
@@ -883,29 +911,34 @@ class _AddProductScreenState extends State<AddProductScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        const Text(
           'Category',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.grey[700]),
+          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: AppColors.inkSecondary),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: Colors.grey[50],
-            borderRadius: BorderRadius.circular(14),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.border),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               isExpanded: true,
-              value: _categories.contains(_selectedCategory) ? _selectedCategory : (_categories.isNotEmpty ? _categories[0] : null),
+              value: _categories.contains(_selectedCategory)
+                  ? _selectedCategory
+                  : (_categories.isNotEmpty ? _categories[0] : null),
               items: _categories.map((String value) {
+                final isAdd = value == '+ Add New Category';
                 return DropdownMenuItem<String>(
                   value: value,
                   child: Text(
                     value,
                     style: TextStyle(
-                      color: value == '+ Add New Category' ? Colors.blue[600] : Colors.black87,
-                      fontWeight: value == '+ Add New Category' ? FontWeight.bold : FontWeight.normal,
+                      fontSize: 14,
+                      color: isAdd ? AppColors.ink : AppColors.ink,
+                      fontWeight: isAdd ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
                 );
@@ -927,11 +960,11 @@ class _AddProductScreenState extends State<AddProductScreen> {
   }
 
   void _showAddCategoryDialog() {
-    final TextEditingController _categoryController = TextEditingController();
+    final TextEditingController categoryController = TextEditingController();
     _categoryImageFile = null;
     _categoryImageBytes = null;
-    bool _isAddingCategory = false;
-    String? _errorMessage;
+    bool isAddingCategory = false;
+    String? errorMessage;
 
     showDialog(
       context: context,
@@ -939,28 +972,23 @@ class _AddProductScreenState extends State<AddProductScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
-            title: const Text('Add New Category', style: TextStyle(fontWeight: FontWeight.bold)),
+            title: const Text('New category', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             content: SizedBox(
-              width: 360,
+              width: 340,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     TextField(
-                      controller: _categoryController,
-                      onChanged: (val) {
-                        if (_errorMessage != null) {
-                          setDialogState(() {
-                            _errorMessage = null;
-                          });
+                      controller: categoryController,
+                      onChanged: (_) {
+                        if (errorMessage != null) {
+                          setDialogState(() => errorMessage = null);
                         }
                       },
-                      decoration: InputDecoration(
-                        hintText: 'Category Name',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
+                      decoration: AppTheme.inputDecoration(hintText: 'Category name'),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     InkWell(
                       onTap: () async {
                         final ImagePicker picker = ImagePicker();
@@ -970,67 +998,60 @@ class _AddProductScreenState extends State<AddProductScreen> {
                           setDialogState(() {
                             _categoryImageFile = image;
                             _categoryImageBytes = bytes;
-                            _errorMessage = null;
+                            errorMessage = null;
                           });
                         }
                       },
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                       child: Container(
                         width: double.infinity,
                         height: 120,
                         decoration: BoxDecoration(
-                          color: Colors.grey[50],
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey[300]!, style: BorderStyle.solid),
+                          color: AppColors.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.border),
                         ),
-                        child: _isAddingCategory
+                        child: isAddingCategory
                             ? const Center(
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    CircularProgressIndicator(),
-                                    SizedBox(height: 12),
+                                    SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                                    SizedBox(height: 10),
                                     Text(
-                                      'Uploading image...',
-                                      style: TextStyle(
-                                        color: Colors.blue,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
-                                      ),
+                                      'Uploading...',
+                                      style: TextStyle(color: AppColors.inkSecondary, fontSize: 12),
                                     ),
                                   ],
                                 ),
                               )
-                            : (_categoryImageFile != null
+                            : (_categoryImageBytes != null
                                 ? ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: kIsWeb
-                                        ? Image.network(
-                                            _categoryImageFile!.path,
-                                            fit: BoxFit.cover,
-                                            width: double.infinity,
-                                          )
-                                        : Image.file(
-                                            File(_categoryImageFile!.path),
-                                            fit: BoxFit.cover,
-                                            width: double.infinity,
-                                          ),
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.memory(
+                                      _categoryImageBytes!,
+                                      fit: BoxFit.cover,
+                                      width: double.infinity,
+                                    ),
                                   )
-                                : Column(
+                                : const Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(Icons.cloud_upload_outlined, size: 32, color: Colors.blue[600]),
-                                      const SizedBox(height: 8),
-                                      const Text('Upload Image', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+                                      Icon(Icons.add_photo_alternate_outlined, size: 26, color: AppColors.inkSecondary),
+                                      SizedBox(height: 6),
+                                      Text(
+                                        'Select cover image',
+                                        style: TextStyle(color: AppColors.inkSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                                      ),
                                     ],
                                   )),
                       ),
                     ),
-                    if (_errorMessage != null) ...[
-                      const SizedBox(height: 16),
+                    if (errorMessage != null) ...[
+                      const SizedBox(height: 12),
                       Text(
-                        _errorMessage!,
-                        style: const TextStyle(color: Colors.red, fontSize: 13, fontWeight: FontWeight.bold),
+                        errorMessage!,
+                        style: const TextStyle(color: AppColors.danger, fontSize: 12),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -1040,110 +1061,115 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: _isAddingCategory ? null : () {
-                  setState(() {
-                    _selectedCategory = _categories[0];
-                    _categoryImageFile = null;
-                    _categoryImageBytes = null;
-                  });
-                  Navigator.pop(context);
-                }, 
-                child: const Text('Cancel')
-              ),
-              ElevatedButton(
-                onPressed: _isAddingCategory ? null : () async {
-                  if (_categoryController.text.trim().isEmpty) {
-                    setDialogState(() {
-                      _errorMessage = 'Please enter a category name';
-                    });
-                    return;
-                  }
-                  if (_categoryImageBytes == null || _categoryImageFile == null) {
-                    setDialogState(() {
-                      _errorMessage = 'Please upload a category image';
-                    });
-                    return;
-                  }
-
-                  setDialogState(() {
-                    _isAddingCategory = true;
-                    _errorMessage = null;
-                  });
-                  try {
-                    // 1. Upload the image to cloud storage (CATEGORIES folder)
-                    final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
-                    final request = http.MultipartRequest('POST', uploadUri);
-                    request.fields['mediaType'] = 'category';
-                    
-                    request.files.add(
-                      http.MultipartFile.fromBytes(
-                        'image',
-                        _categoryImageBytes!,
-                        filename: _categoryImageFile!.name,
-                      ),
-                    );
-
-                    final streamedResponse = await request.send();
-                    final uploadResponse = await http.Response.fromStream(streamedResponse);
-
-                    if (uploadResponse.statusCode == 201 || uploadResponse.statusCode == 200) {
-                      final uploadData = jsonDecode(uploadResponse.body);
-                      final imageUrl = uploadData['mediaUrl'] ?? uploadData['imageUrl'];
-                      final mediaId = uploadData['mediaId'] ??
-                          (uploadData['media'] is Map ? uploadData['media']['_id'] : null);
-
-                      // 2. Create the Category with Media reference
-                      final response = await http.post(
-                        Uri.parse('${ApiConfig.baseUrl}/api/categories'),
-                        headers: {'Content-Type': 'application/json'},
-                        body: jsonEncode({
-                          'name': _categoryController.text,
-                          'image': imageUrl,
-                          if (mediaId != null) 'mediaId': mediaId.toString(),
-                        }),
-                      );
-                      
-                      if (response.statusCode == 201) {
-                        await _fetchCategories();
+                onPressed: isAddingCategory
+                    ? null
+                    : () {
                         setState(() {
-                          _selectedCategory = _categoryController.text;
+                          _selectedCategory = _categories[0];
                           _categoryImageFile = null;
                           _categoryImageBytes = null;
                         });
                         Navigator.pop(context);
-                      } else {
+                      },
+                child: const Text('Cancel', style: TextStyle(color: AppColors.inkSecondary)),
+              ),
+              ElevatedButton(
+                onPressed: isAddingCategory
+                    ? null
+                    : () async {
+                        if (categoryController.text.trim().isEmpty) {
+                          setDialogState(() => errorMessage = 'Please enter a category name');
+                          return;
+                        }
+                        if (_categoryImageBytes == null || _categoryImageFile == null) {
+                          setDialogState(() => errorMessage = 'Please select a category image');
+                          return;
+                        }
+
                         setDialogState(() {
-                          _errorMessage = 'Failed to create category: Status ${response.statusCode}';
+                          isAddingCategory = true;
+                          errorMessage = null;
                         });
-                      }
-                    } else {
-                      setDialogState(() {
-                        _errorMessage = 'Image upload failed: Status ${uploadResponse.statusCode}';
-                      });
-                    }
-                  } catch (e) {
-                    print('Error saving category: $e');
-                    setDialogState(() {
-                      _errorMessage = 'Connection Error: Cannot reach ${ApiConfig.baseUrl}';
-                    });
-                  } finally {
-                    setDialogState(() {
-                      _isAddingCategory = false;
-                    });
-                  }
-                },
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[600], foregroundColor: Colors.white),
-                child: _isAddingCategory 
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : const Text('Add Category'),
+                        try {
+                          final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
+                          final request = http.MultipartRequest('POST', uploadUri);
+                          request.fields['mediaType'] = 'category';
+                          request.files.add(
+                            http.MultipartFile.fromBytes(
+                              'image',
+                              _categoryImageBytes!,
+                              filename: _categoryImageFile!.name,
+                            ),
+                          );
+
+                          final streamedResponse = await request.send();
+                          final uploadResponse = await http.Response.fromStream(streamedResponse);
+
+                          if (uploadResponse.statusCode == 201 || uploadResponse.statusCode == 200) {
+                            final uploadData = jsonDecode(uploadResponse.body);
+                            final imageUrl = uploadData['mediaUrl'] ?? uploadData['imageUrl'];
+                            final mediaId = uploadData['mediaId'] ??
+                                (uploadData['media'] is Map ? uploadData['media']['_id'] : null);
+
+                            final response = await http.post(
+                              Uri.parse('${ApiConfig.baseUrl}/api/categories'),
+                              headers: {'Content-Type': 'application/json'},
+                              body: jsonEncode({
+                                'name': categoryController.text.trim(),
+                                'image': imageUrl,
+                                if (mediaId != null) 'mediaId': mediaId.toString(),
+                              }),
+                            );
+
+                            if (response.statusCode == 201) {
+                              await _fetchCategories();
+                              if (mounted) {
+                                setState(() {
+                                  _selectedCategory = categoryController.text.trim();
+                                  _categoryImageFile = null;
+                                  _categoryImageBytes = null;
+                                });
+                              }
+                              if (context.mounted) Navigator.pop(context);
+                            } else {
+                              setDialogState(() {
+                                errorMessage = 'Failed to create category (${response.statusCode})';
+                              });
+                            }
+                          } else {
+                            setDialogState(() {
+                              errorMessage = 'Image upload failed (${uploadResponse.statusCode})';
+                            });
+                          }
+                        } catch (e) {
+                          debugPrint('Error saving category: $e');
+                          setDialogState(() {
+                            errorMessage = 'Unable to connect to server';
+                          });
+                        } finally {
+                          setDialogState(() => isAddingCategory = false);
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.ink,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                child: isAddingCategory
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
+                    : const Text('Add'),
               ),
             ],
           );
-        }
+        },
       ),
     );
   }
-
 
   void _addCustomSize() {
     final newSize = _customSizeController.text.trim();
@@ -1151,7 +1177,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
 
     if (_selectedSizes.contains(newSize)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Size "$newSize" is already added!')),
+        SnackBar(content: Text('Size "$newSize" is already added')),
       );
       return;
     }
@@ -1164,18 +1190,21 @@ class _AddProductScreenState extends State<AddProductScreen> {
   }
 
   Widget _buildSizeSelector() {
-    final presetSizes = ['S-36', 'M-38', 'L-40', 'XL-42', 'XXL-44', 'XXXL-46', 'Free Size', '28', '30', '32', '34', '36', '38'];
+    const presetSizes = [
+      'S-36', 'M-38', 'L-40', 'XL-42', 'XXL-44', 'XXXL-46',
+      'Free Size', '28', '30', '32', '34', '36', '38',
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Quick Select Standard Sizes',
-          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.grey[700]),
+        const Text(
+          'Standard sizes',
+          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: AppColors.inkSecondary),
         ),
         const SizedBox(height: 8),
         Wrap(
-          spacing: 10,
-          runSpacing: 10,
+          spacing: 8,
+          runSpacing: 8,
           children: presetSizes.map((size) {
             final isSelected = _selectedSizes.contains(size);
             return GestureDetector(
@@ -1191,172 +1220,119 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   }
                 });
               },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: isSelected ? Colors.blue[600] : Colors.grey[100],
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isSelected ? Colors.blue[600]! : Colors.grey[300]!),
+                  color: isSelected ? AppColors.ink : AppColors.surface,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: isSelected ? AppColors.ink : AppColors.border),
                 ),
                 child: Text(
                   size,
                   style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.black87,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                    color: isSelected ? Colors.white : AppColors.ink,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
                   ),
                 ),
               ),
             );
           }).toList(),
         ),
-        const SizedBox(height: 20),
-
-        // Custom Size Input Section
-        Text(
-          'Type & Add Custom Size',
-          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.grey[700]),
+        const SizedBox(height: 16),
+        const Text(
+          'Add custom size',
+          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: AppColors.inkSecondary),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Row(
           children: [
             Expanded(
               child: TextField(
                 controller: _customSizeController,
-                decoration: InputDecoration(
-                  hintText: 'Enter size (e.g. Free Size, 28, 34, Custom)',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey[300]!),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey[300]!),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Colors.blue, width: 2),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                ),
+                style: const TextStyle(fontSize: 14),
+                decoration: AppTheme.inputDecoration(hintText: 'e.g. 40, Custom'),
                 onSubmitted: (_) => _addCustomSize(),
               ),
             ),
-            const SizedBox(width: 10),
-            ElevatedButton.icon(
-              onPressed: _addCustomSize,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add Size'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue[600],
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            const SizedBox(width: 8),
+            SizedBox(
+              height: 46,
+              child: ElevatedButton(
+                onPressed: _addCustomSize,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.ink,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  elevation: 0,
                 ),
-                elevation: 0,
+                child: const Text('Add', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               ),
             ),
           ],
         ),
-
         if (_selectedSizes.isNotEmpty) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
+          const Divider(height: 1),
+          const SizedBox(height: 14),
           Text(
-            'Selected Available Sizes (${_selectedSizes.length}):',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey[800]),
+            'Stock per size (${_selectedSizes.length})',
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.ink),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _selectedSizes.map((size) {
-              return Container(
-                padding: const EdgeInsets.only(left: 12, right: 6, top: 6, bottom: 6),
-                decoration: BoxDecoration(
-                  color: Colors.blue[50],
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.blue[200]!),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      size,
-                      style: TextStyle(color: Colors.blue[900], fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                    const SizedBox(width: 4),
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _selectedSizes.remove(size);
-                          _sizeStockControllers[size]?.dispose();
-                          _sizeStockControllers.remove(size);
-                        });
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(2.0),
-                        child: Icon(Icons.cancel, size: 16, color: Colors.blue[700]),
-                      ),
-                    )
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
-
-          const SizedBox(height: 24),
-          Text(
-            'Set Stock Quantities for Selected Sizes',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.grey[800]),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           ..._selectedSizes.map((size) {
             if (!_sizeStockControllers.containsKey(size)) {
               _sizeStockControllers[size] = TextEditingController(text: '0');
             }
             return Padding(
-              padding: const EdgeInsets.only(bottom: 12.0),
+              padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 children: [
                   Container(
-                    constraints: const BoxConstraints(minWidth: 50),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                    constraints: const BoxConstraints(minWidth: 74),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
                     decoration: BoxDecoration(
-                      color: Colors.blue[50],
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.blue[100]!),
+                      color: AppColors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.border),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       size,
-                      style: TextStyle(color: Colors.blue[600], fontWeight: FontWeight.bold, fontSize: 14),
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
                       controller: _sizeStockControllers[size],
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        hintText: 'Enter stock availability',
-                        filled: true,
-                        fillColor: Colors.grey[50],
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      style: const TextStyle(fontSize: 14),
+                      decoration: AppTheme.inputDecoration(
+                        hintText: 'Quantity',
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                       ),
                     ),
+                  ),
+                  IconButton(
+                    onPressed: () {
+                      setState(() {
+                        _selectedSizes.remove(size);
+                        _sizeStockControllers[size]?.dispose();
+                        _sizeStockControllers.remove(size);
+                      });
+                    },
+                    icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.inkMuted),
                   ),
                 ],
               ),
             );
-          }).toList(),
+          }),
         ],
       ],
     );

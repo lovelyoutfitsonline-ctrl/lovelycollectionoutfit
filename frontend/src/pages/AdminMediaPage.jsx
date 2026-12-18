@@ -54,20 +54,17 @@ const AdminMediaPage = () => {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
 
-  // Global upload feedback
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Standalone Media Upload form state
   const [selectedMediaType, setSelectedMediaType] = useState('product');
   const [selectedMediaCategory, setSelectedMediaCategory] = useState('Men');
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [autoCreateBanner, setAutoCreateBanner] = useState(true);
   const [bannerTitle, setBannerTitle] = useState('');
 
-  // Product Form state (Create / Edit with Drive Media)
   const [editingProductId, setEditingProductId] = useState(null);
   const [prodForm, setProdForm] = useState({
     name: '',
@@ -77,8 +74,8 @@ const AdminMediaPage = () => {
     description: '',
     sizesText: 'S:10, M:15, L:15, XL:10',
   });
-  const [prodUploadedImages, setProdUploadedImages] = useState([]); // [{ _id, mediaUrl, fileName, fileSize, mimeType }]
-  const [prodUploadedVideo, setProdUploadedVideo] = useState(null); // { _id, mediaUrl, fileName, fileSize, mimeType }
+  const [prodUploadedImages, setProdUploadedImages] = useState([]);
+  const [prodUploadedVideo, setProdUploadedVideo] = useState(null);
 
   const authConfig = useCallback(
     (extra = {}) => ({
@@ -150,7 +147,6 @@ const AdminMediaPage = () => {
     setToken('');
   };
 
-  // Upload multiple product images immediately to Google Drive & attach previews
   const handleProductImagesSelect = async (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -194,7 +190,6 @@ const AdminMediaPage = () => {
     }
   };
 
-  // Upload product video to Google Drive PRODUCT_VIDEOS folder
   const handleProductVideoSelect = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -238,7 +233,6 @@ const AdminMediaPage = () => {
     }
   };
 
-  // Replace an existing media file on Google Drive in-place
   const handleReplaceMedia = async (mediaId, file) => {
     if (!file || !mediaId) return;
     setIsUploading(true);
@@ -262,9 +256,7 @@ const AdminMediaPage = () => {
       );
       const updated = res.data?.media;
       if (updated) {
-        setProdUploadedImages((prev) =>
-          prev.map((m) => (m._id === mediaId ? updated : m))
-        );
+        setProdUploadedImages((prev) => prev.map((m) => (m._id === mediaId ? updated : m)));
         if (prodUploadedVideo?._id === mediaId) {
           setProdUploadedVideo(updated);
         }
@@ -279,7 +271,6 @@ const AdminMediaPage = () => {
     }
   };
 
-  // Delete media from Google Drive & MongoDB
   const handleDeleteMedia = async (mediaId) => {
     if (!window.confirm('Delete this media file from Google Drive and MongoDB?')) return;
     try {
@@ -295,7 +286,6 @@ const AdminMediaPage = () => {
     }
   };
 
-  // Save (Create / Update) product using only Google Drive media URLs & MongoDB Media IDs
   const handleSaveProduct = async (e) => {
     e.preventDefault();
     if (prodUploadedImages.length === 0) {
@@ -331,10 +321,10 @@ const AdminMediaPage = () => {
     try {
       if (editingProductId) {
         await axios.put(`${API_BASE_URL}/products/${editingProductId}`, payload);
-        flashSuccess('Product updated with Google Drive media references!');
+        flashSuccess('Product updated with Google Drive media references.');
       } else {
         await axios.post(`${API_BASE_URL}/products`, payload);
-        flashSuccess('Product created with Google Drive media references!');
+        flashSuccess('Product created with Google Drive media references.');
       }
       resetProductForm();
       loadDashboardData();
@@ -373,7 +363,11 @@ const AdminMediaPage = () => {
     try {
       const detailRes = await axios.get(`${API_BASE_URL}/products/${prod._id}`);
       const fullProd = detailRes.data;
-      if (Array.isArray(fullProd.mediaIds) && fullProd.mediaIds.length > 0 && typeof fullProd.mediaIds[0] === 'object') {
+      if (
+        Array.isArray(fullProd.mediaIds) &&
+        fullProd.mediaIds.length > 0 &&
+        typeof fullProd.mediaIds[0] === 'object'
+      ) {
         setProdUploadedImages(fullProd.mediaIds);
       } else {
         setProdUploadedImages(
@@ -407,7 +401,8 @@ const AdminMediaPage = () => {
   };
 
   const handleDeleteProduct = async (prodId) => {
-    if (!window.confirm('Delete this product? Shared or unrelated media will NOT be deleted.')) return;
+    if (!window.confirm('Delete this product? Shared or unrelated media will NOT be deleted.'))
+      return;
     try {
       await axios.delete(`${API_BASE_URL}/products/${prodId}?deleteMedia=true`);
       flashSuccess('Product deleted safely.');
@@ -417,7 +412,6 @@ const AdminMediaPage = () => {
     }
   };
 
-  // Standalone Media Library upload (supports single & multi-file + auto banner creation)
   const handleLibraryUpload = async (e) => {
     e.preventDefault();
     if (selectedFiles.length === 0) {
@@ -471,7 +465,7 @@ const AdminMediaPage = () => {
 
       setSelectedFiles([]);
       setBannerTitle('');
-      flashSuccess(`Uploaded ${uploadedItems.length} file(s) to Google Drive!`);
+      flashSuccess(`Uploaded ${uploadedItems.length} file(s) to Google Drive.`);
       loadDashboardData();
     } catch (err) {
       flashError(err.response?.data?.message || 'Upload failed.');
@@ -482,43 +476,44 @@ const AdminMediaPage = () => {
   };
 
   const filteredMedia =
-    mediaFilter === 'all'
-      ? mediaList
-      : mediaList.filter((m) => m.mediaType === mediaFilter);
+    mediaFilter === 'all' ? mediaList : mediaList.filter((m) => m.mediaType === mediaFilter);
+
+  const inputClass =
+    'mt-1 w-full px-3.5 py-2.5 rounded-lg border border-neutral-200 bg-white text-sm text-neutral-900 outline-none focus:border-neutral-900 transition-colors';
 
   // Admin Login Gate
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-sky-100 flex items-center justify-center p-6 font-sans">
-        <div className="w-full max-w-md bg-white/75 backdrop-blur-2xl border border-white/80 rounded-3xl shadow-2xl shadow-blue-500/10 p-8">
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-5">
+        <div className="w-full max-w-sm bg-white border border-neutral-200 rounded-xl p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-500/30">
-              <FiLock className="text-2xl" />
+            <div className="w-10 h-10 rounded-lg bg-neutral-900 text-white flex items-center justify-center">
+              <FiLock className="text-lg" />
             </div>
             <div>
-              <h1 className="text-xl font-black text-gray-900">Admin Cloud Studio</h1>
-              <p className="text-xs text-gray-500 font-medium">Google Drive Media & Product Dashboard</p>
+              <h1 className="text-base font-semibold text-neutral-950">Admin Dashboard</h1>
+              <p className="text-xs text-neutral-500">Google Drive Media & Products</p>
             </div>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-medium text-neutral-700 mb-1">
                 Admin API Key
               </label>
               <input
                 type="password"
                 value={adminKeyInput}
                 onChange={(e) => setAdminKeyInput(e.target.value)}
-                placeholder="Enter ADMIN_API_KEY from backend .env"
+                placeholder="Enter ADMIN_API_KEY"
                 required
-                className="w-full px-4 py-3.5 rounded-2xl border border-blue-100 bg-white/80 focus:border-blue-500 outline-none text-sm font-medium"
+                className={inputClass}
               />
             </div>
 
             {authError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
-                <FiAlertCircle className="shrink-0 text-base" />
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                <FiAlertCircle className="shrink-0 text-sm" />
                 <span>{authError}</span>
               </div>
             )}
@@ -526,15 +521,15 @@ const AdminMediaPage = () => {
             <button
               type="submit"
               disabled={authLoading}
-              className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-500/25 active:scale-[0.99] transition-all disabled:opacity-60"
+              className="w-full py-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white font-medium text-sm transition-colors disabled:opacity-60"
             >
-              {authLoading ? 'Signing In...' : 'Sign In to Admin Dashboard'}
+              {authLoading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
 
           <button
             onClick={() => navigate('/products')}
-            className="mt-5 w-full text-xs font-bold text-gray-500 hover:text-blue-600 transition-colors"
+            className="mt-4 w-full text-xs font-medium text-neutral-500 hover:text-neutral-900 transition-colors"
           >
             ← Back to Storefront
           </button>
@@ -544,65 +539,63 @@ const AdminMediaPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50/70 via-white to-sky-50/70 pb-16 font-sans">
+    <div className="min-h-screen bg-neutral-50 pb-16">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-white/75 backdrop-blur-2xl border-b border-blue-100/80 px-6 py-4">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200/80 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => navigate('/products')}
-              className="w-10 h-10 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center transition-colors"
+              className="w-9 h-9 -ml-1.5 rounded-lg hover:bg-neutral-100 text-neutral-800 flex items-center justify-center transition-colors shrink-0"
               title="Back to Store"
             >
               <FiChevronLeft className="text-xl" />
             </button>
-            <div>
-              <h1 className="text-lg font-black text-gray-900">Admin Media & Product Dashboard</h1>
-              <p className="text-[11px] font-semibold text-gray-500">
-                Primary Cloud Storage: Google Drive API v3 • MongoDB Metadata Only
-              </p>
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-semibold text-neutral-950 truncate">
+                Admin Dashboard
+              </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 shrink-0">
             {storageStatus && (
               <div
-                className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border ${
+                className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 border ${
                   storageStatus.configured
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     : 'bg-amber-50 text-amber-700 border-amber-200'
                 }`}
               >
-                <FiHardDrive />
-                <span>
-                  {storageStatus.configured ? 'Google Drive Connected' : 'Configure Drive .env'}
+                <FiHardDrive className="text-xs" />
+                <span className="hidden sm:inline">
+                  {storageStatus.configured ? 'Drive Connected' : 'Configure Drive'}
                 </span>
-                <span className="ml-1 opacity-75">({storageStatus.totalMediaCount || 0} files)</span>
+                <span>({storageStatus.totalMediaCount || 0})</span>
               </div>
             )}
 
             <button
               onClick={handleLogout}
-              className="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-lg border border-neutral-200 hover:border-neutral-400 text-neutral-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
             >
-              <FiLogOut />
+              <FiLogOut className="text-xs" />
               <span>Logout</span>
             </button>
           </div>
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-6 pt-6 space-y-6">
-        {/* Progress & Alerts */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
         {isUploading && (
-          <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 space-y-2">
-            <div className="flex justify-between text-xs font-bold text-blue-900">
+          <div className="p-4 rounded-xl bg-white border border-neutral-200 space-y-2">
+            <div className="flex justify-between text-xs font-medium text-neutral-800">
               <span>Uploading to Google Drive...</span>
               <span>{uploadProgress}%</span>
             </div>
-            <div className="w-full h-2.5 bg-blue-100 rounded-full overflow-hidden">
+            <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden">
               <div
-                className="h-full bg-blue-600 rounded-full transition-all duration-200"
+                className="h-full bg-neutral-900 rounded-full transition-all duration-200"
                 style={{ width: `${uploadProgress}%` }}
               />
             </div>
@@ -610,16 +603,16 @@ const AdminMediaPage = () => {
         )}
 
         {statusMessage && (
-          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
-            <FiCheckCircle className="text-lg shrink-0" />
+          <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+            <FiCheckCircle className="text-base shrink-0" />
             <span>{statusMessage}</span>
           </div>
         )}
 
         {errorMessage && (
-          <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center justify-between gap-2">
+          <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <FiAlertCircle className="text-lg shrink-0" />
+              <FiAlertCircle className="text-base shrink-0" />
               <span>{errorMessage}</span>
             </div>
             <button onClick={() => setErrorMessage('')} className="text-red-500 hover:text-red-700">
@@ -629,90 +622,89 @@ const AdminMediaPage = () => {
         )}
 
         {/* Tabs */}
-        <div className="flex gap-2 bg-white/70 backdrop-blur-xl p-1.5 rounded-2xl border border-blue-100 w-fit">
+        <div className="inline-flex gap-1 bg-white p-1 rounded-lg border border-neutral-200">
           <button
             onClick={() => setActiveTab('products')}
-            className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+            className={`px-4 py-2 rounded-md text-xs font-medium transition-colors ${
               activeTab === 'products'
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25'
-                : 'text-gray-600 hover:bg-blue-50'
+                ? 'bg-neutral-900 text-white'
+                : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
-            Product Management ({products.length})
+            Products ({products.length})
           </button>
           <button
             onClick={() => setActiveTab('media')}
-            className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+            className={`px-4 py-2 rounded-md text-xs font-medium transition-colors ${
               activeTab === 'media'
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25'
-                : 'text-gray-600 hover:bg-blue-50'
+                ? 'bg-neutral-900 text-white'
+                : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
-            Google Drive Media Library ({mediaList.length})
+            Media Library ({mediaList.length})
           </button>
         </div>
 
         {/* TAB 1: PRODUCT MANAGEMENT */}
         {activeTab === 'products' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Create / Edit Product Card */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <form
               onSubmit={handleSaveProduct}
-              className="lg:col-span-5 bg-white/80 backdrop-blur-xl border border-blue-100 rounded-3xl p-6 shadow-lg shadow-blue-500/5 space-y-4 h-fit"
+              className="lg:col-span-5 bg-white border border-neutral-200/80 rounded-xl p-5 space-y-4 h-fit"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-black text-gray-900">
-                  {editingProductId ? 'Edit Product' : 'Create New Product'}
+                <h2 className="text-sm font-semibold text-neutral-950">
+                  {editingProductId ? 'Edit Product' : 'Add Product'}
                 </h2>
                 {editingProductId && (
                   <button
                     type="button"
                     onClick={resetProductForm}
-                    className="text-xs font-bold text-gray-500 hover:text-red-600"
+                    className="text-xs font-medium text-neutral-500 hover:text-red-600"
                   >
-                    Cancel Edit
+                    Cancel
                   </button>
                 )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label className="text-[11px] font-bold text-gray-600 uppercase">Product Name</label>
+                  <label className="text-xs font-medium text-neutral-600">Product Name</label>
                   <input
                     required
                     value={prodForm.name}
                     onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })}
-                    placeholder="e.g. Premium Linen Shirt"
-                    className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm outline-none focus:border-blue-500"
+                    placeholder="e.g. Linen Casual Shirt"
+                    className={inputClass}
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-gray-600 uppercase">Price (₹)</label>
+                  <label className="text-xs font-medium text-neutral-600">Price (₹)</label>
                   <input
                     required
                     type="number"
                     value={prodForm.price}
                     onChange={(e) => setProdForm({ ...prodForm, price: e.target.value })}
                     placeholder="999"
-                    className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm outline-none focus:border-blue-500"
+                    className={inputClass}
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-gray-600 uppercase">Original MRP (₹)</label>
+                  <label className="text-xs font-medium text-neutral-600">Original MRP (₹)</label>
                   <input
                     type="number"
                     value={prodForm.originalPrice}
                     onChange={(e) => setProdForm({ ...prodForm, originalPrice: e.target.value })}
                     placeholder="1499"
-                    className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm outline-none focus:border-blue-500"
+                    className={inputClass}
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-gray-600 uppercase">Category (Drive Folder)</label>
+                  <label className="text-xs font-medium text-neutral-600">Category</label>
                   <select
                     value={prodForm.category}
                     onChange={(e) => setProdForm({ ...prodForm, category: e.target.value })}
-                    className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm outline-none focus:border-blue-500 bg-white"
+                    className={inputClass}
                   >
                     <option value="Men">Men (PRODUCTS/MEN)</option>
                     <option value="Women">Women (PRODUCTS/WOMEN)</option>
@@ -727,37 +719,37 @@ const AdminMediaPage = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-gray-600 uppercase">Sizes (Size:Stock)</label>
+                  <label className="text-xs font-medium text-neutral-600">Sizes (Size:Stock)</label>
                   <input
                     value={prodForm.sizesText}
                     onChange={(e) => setProdForm({ ...prodForm, sizesText: e.target.value })}
                     placeholder="S:10, M:15, L:10"
-                    className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm outline-none focus:border-blue-500"
+                    className={inputClass}
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="text-[11px] font-bold text-gray-600 uppercase">Description</label>
+                  <label className="text-xs font-medium text-neutral-600">Description</label>
                   <textarea
                     required
                     rows={3}
                     value={prodForm.description}
                     onChange={(e) => setProdForm({ ...prodForm, description: e.target.value })}
                     placeholder="Fabric, fit, and styling details..."
-                    className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm outline-none focus:border-blue-500"
+                    className={inputClass}
                   />
                 </div>
               </div>
 
-              {/* Multi-Image Upload & Previews */}
-              <div className="pt-2 border-t border-gray-100 space-y-2.5">
+              {/* Multi-Image Upload */}
+              <div className="pt-3 border-t border-neutral-100 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-gray-800 flex items-center gap-1.5">
-                    <FiImage className="text-blue-600" />
+                  <span className="text-xs font-semibold text-neutral-900 flex items-center gap-1.5">
+                    <FiImage className="text-neutral-600" />
                     Product Images ({prodUploadedImages.length})
                   </span>
-                  <label className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer flex items-center gap-1">
+                  <label className="px-3 py-1.5 rounded-lg border border-neutral-200 hover:border-neutral-900 text-neutral-800 text-xs font-medium cursor-pointer flex items-center gap-1 transition-colors">
                     <FiPlus />
-                    <span>Upload Images</span>
+                    <span>Upload</span>
                     <input
                       type="file"
                       multiple
@@ -772,23 +764,26 @@ const AdminMediaPage = () => {
                 {prodUploadedImages.length > 0 && (
                   <div className="grid grid-cols-3 gap-2.5">
                     {prodUploadedImages.map((img, idx) => (
-                      <div key={img._id || idx} className="relative rounded-xl border border-blue-100 bg-gray-50 overflow-hidden group">
+                      <div
+                        key={img._id || idx}
+                        className="relative rounded-lg border border-neutral-200 bg-neutral-50 overflow-hidden"
+                      >
                         <MediaImage
                           src={img.thumbnailUrl || img.mediaUrl}
                           mediaId={img._id}
                           alt={img.fileName}
                           className="w-full h-24 object-cover"
                         />
-                        <div className="p-1.5 bg-white text-[9px] text-gray-500 truncate">
-                          {img.mimeType || 'image'} • {formatBytes(img.fileSize)}
+                        <div className="p-1.5 bg-white text-[10px] text-neutral-500 truncate">
+                          {formatBytes(img.fileSize)}
                         </div>
                         <div className="absolute top-1 right-1 flex gap-1">
                           {img._id && (
                             <label
                               title="Replace Image"
-                              className="w-6 h-6 rounded-full bg-white/90 text-blue-600 flex items-center justify-center cursor-pointer shadow"
+                              className="w-6 h-6 rounded-full bg-white/95 text-neutral-800 flex items-center justify-center cursor-pointer border border-neutral-200"
                             >
-                              <FiRefreshCw className="text-[11px]" />
+                              <FiRefreshCw className="text-[10px]" />
                               <input
                                 type="file"
                                 accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
@@ -805,9 +800,9 @@ const AdminMediaPage = () => {
                                 ? handleDeleteMedia(img._id)
                                 : setProdUploadedImages((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="w-6 h-6 rounded-full bg-white/90 text-red-600 flex items-center justify-center shadow"
+                            className="w-6 h-6 rounded-full bg-white/95 text-red-600 flex items-center justify-center border border-neutral-200"
                           >
-                            <FiTrash2 className="text-[11px]" />
+                            <FiTrash2 className="text-[10px]" />
                           </button>
                         </div>
                       </div>
@@ -816,16 +811,16 @@ const AdminMediaPage = () => {
                 )}
               </div>
 
-              {/* Product Video Upload & Preview */}
-              <div className="pt-2 border-t border-gray-100 space-y-2.5">
+              {/* Product Video Upload */}
+              <div className="pt-3 border-t border-neutral-100 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-gray-800 flex items-center gap-1.5">
-                    <FiVideo className="text-indigo-600" />
+                  <span className="text-xs font-semibold text-neutral-900 flex items-center gap-1.5">
+                    <FiVideo className="text-neutral-600" />
                     Product Video (Optional)
                   </span>
-                  <label className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer flex items-center gap-1">
+                  <label className="px-3 py-1.5 rounded-lg border border-neutral-200 hover:border-neutral-900 text-neutral-800 text-xs font-medium cursor-pointer flex items-center gap-1 transition-colors">
                     <FiUploadCloud />
-                    <span>{prodUploadedVideo ? 'Replace Video' : 'Upload Video'}</span>
+                    <span>{prodUploadedVideo ? 'Replace' : 'Upload'}</span>
                     <input
                       type="file"
                       accept="video/mp4,video/webm,video/quicktime"
@@ -837,15 +832,15 @@ const AdminMediaPage = () => {
                 </div>
 
                 {prodUploadedVideo && (
-                  <div className="rounded-xl border border-indigo-100 bg-black/90 overflow-hidden">
+                  <div className="rounded-lg border border-neutral-200 bg-black overflow-hidden">
                     <video
                       src={normalizeMediaUrl(prodUploadedVideo.mediaUrl)}
                       controls
                       className="w-full max-h-40"
                     />
-                    <div className="px-3 py-2 bg-white flex items-center justify-between text-[11px] text-gray-600">
+                    <div className="px-3 py-2 bg-white flex items-center justify-between text-xs text-neutral-600">
                       <span className="truncate">
-                        {prodUploadedVideo.fileName} • {formatBytes(prodUploadedVideo.fileSize)}
+                        {prodUploadedVideo.fileName} · {formatBytes(prodUploadedVideo.fileSize)}
                       </span>
                       <button
                         type="button"
@@ -854,7 +849,7 @@ const AdminMediaPage = () => {
                             ? handleDeleteMedia(prodUploadedVideo._id)
                             : setProdUploadedVideo(null)
                         }
-                        className="text-red-600 font-bold hover:underline"
+                        className="text-red-600 font-medium hover:underline"
                       >
                         Remove
                       </button>
@@ -866,60 +861,58 @@ const AdminMediaPage = () => {
               <button
                 type="submit"
                 disabled={isUploading}
-                className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-500/25 active:scale-[0.99] transition-all disabled:opacity-60"
+                className="w-full py-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white font-medium text-sm transition-colors disabled:opacity-60"
               >
-                {editingProductId ? 'Save Product Updates' : 'Publish Product'}
+                {editingProductId ? 'Save Changes' : 'Publish Product'}
               </button>
             </form>
 
-            {/* Existing Products Table/Grid */}
-            <div className="lg:col-span-7 space-y-4">
-              <h2 className="text-base font-black text-gray-900">Store Products</h2>
+            {/* Existing Products Grid */}
+            <div className="lg:col-span-7 space-y-3.5">
+              <h2 className="text-sm font-semibold text-neutral-950">Store Products</h2>
               {products.length === 0 ? (
-                <div className="p-10 text-center bg-white/70 rounded-3xl border border-blue-100 text-gray-500 text-sm">
-                  No products yet. Upload product images & create your first product on the left.
+                <div className="p-10 text-center bg-white rounded-xl border border-neutral-200 text-neutral-500 text-sm">
+                  No products yet. Upload product images and publish your first product.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {products.map((p) => (
                     <div
                       key={p._id}
-                      className="bg-white/80 backdrop-blur-xl border border-blue-100 rounded-2xl p-3.5 flex gap-3.5 shadow-sm"
+                      className="bg-white border border-neutral-200/80 rounded-xl p-3 flex gap-3"
                     >
                       <MediaImage
                         src={p.thumbnailUrl || p.image}
                         mediaId={Array.isArray(p.mediaIds) ? p.mediaIds[0] : null}
                         alt={p.name}
-                        className="w-20 h-24 rounded-xl object-cover shrink-0 bg-blue-50"
+                        className="w-20 h-24 rounded-lg object-cover shrink-0 bg-neutral-100"
                       />
                       <div className="flex-1 min-w-0 flex flex-col justify-between">
                         <div>
-                          <span className="text-[10px] font-extrabold uppercase text-blue-600">
-                            {p.category}
-                          </span>
-                          <h3 className="text-sm font-bold text-gray-900 truncate">{p.name}</h3>
-                          <p className="text-xs font-black text-gray-800 mt-0.5">
-                            ₹{p.price}{' '}
+                          <span className="text-[11px] text-neutral-400">{p.category}</span>
+                          <h3 className="text-sm font-medium text-neutral-950 truncate">{p.name}</h3>
+                          <p className="text-xs font-semibold text-neutral-900 mt-0.5">
+                            ₹{p.price}
                             {p.video && (
-                              <span className="ml-1 text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">
-                                + Video
+                              <span className="ml-1.5 text-[10px] font-medium text-neutral-600 bg-neutral-100 px-1.5 py-0.5 rounded">
+                                Video
                               </span>
                             )}
                           </p>
-                          <p className="text-[10px] text-gray-400 mt-1">
-                            {(p.images || []).length} image(s) linked
+                          <p className="text-[11px] text-neutral-400 mt-1">
+                            {(p.images || []).length} image(s)
                           </p>
                         </div>
                         <div className="flex gap-2 mt-2">
                           <button
                             onClick={() => handleEditProduct(p)}
-                            className="px-3 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-md border border-neutral-200 hover:border-neutral-900 text-neutral-800 text-xs font-medium flex items-center gap-1 transition-colors"
                           >
                             <FiEdit2 className="text-[11px]" /> Edit
                           </button>
                           <button
                             onClick={() => handleDeleteProduct(p._id)}
-                            className="px-3 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-md border border-neutral-200 hover:border-red-300 text-red-600 text-xs font-medium flex items-center gap-1 transition-colors"
                           >
                             <FiTrash2 className="text-[11px]" /> Delete
                           </button>
@@ -935,20 +928,19 @@ const AdminMediaPage = () => {
 
         {/* TAB 2: GOOGLE DRIVE MEDIA LIBRARY */}
         {activeTab === 'media' && (
-          <div className="space-y-6">
-            {/* Direct Media Uploader */}
+          <div className="space-y-5">
             <form
               onSubmit={handleLibraryUpload}
-              className="bg-white/80 backdrop-blur-xl border border-blue-100 rounded-3xl p-6 shadow-lg shadow-blue-500/5 space-y-4"
+              className="bg-white border border-neutral-200/80 rounded-xl p-5 space-y-4"
             >
-              <h2 className="text-base font-black text-gray-900">Upload Media to Google Drive</h2>
+              <h2 className="text-sm font-semibold text-neutral-950">Upload to Google Drive</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-[11px] font-bold text-gray-600 uppercase">Media Type / Folder</label>
+                  <label className="text-xs font-medium text-neutral-600">Folder / Type</label>
                   <select
                     value={selectedMediaType}
                     onChange={(e) => setSelectedMediaType(e.target.value)}
-                    className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white outline-none focus:border-blue-500"
+                    className={inputClass}
                   >
                     {MEDIA_TYPE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -960,11 +952,11 @@ const AdminMediaPage = () => {
 
                 {selectedMediaType === 'product' && (
                   <div>
-                    <label className="text-[11px] font-bold text-gray-600 uppercase">Product Subfolder</label>
+                    <label className="text-xs font-medium text-neutral-600">Subfolder</label>
                     <select
                       value={selectedMediaCategory}
                       onChange={(e) => setSelectedMediaCategory(e.target.value)}
-                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white outline-none focus:border-blue-500"
+                      className={inputClass}
                     >
                       <option value="Men">PRODUCTS/MEN</option>
                       <option value="Women">PRODUCTS/WOMEN</option>
@@ -975,26 +967,26 @@ const AdminMediaPage = () => {
 
                 {selectedMediaType === 'banner' && (
                   <div>
-                    <label className="text-[11px] font-bold text-gray-600 uppercase">Banner Label</label>
+                    <label className="text-xs font-medium text-neutral-600">Banner Label</label>
                     <input
                       value={bannerTitle}
                       onChange={(e) => setBannerTitle(e.target.value)}
-                      placeholder="e.g. Festive Combo Deal"
-                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm outline-none focus:border-blue-500"
+                      placeholder="e.g. New Season Drop"
+                      className={inputClass}
                     />
-                    <label className="mt-2 flex items-center gap-2 text-xs text-gray-600 font-medium">
+                    <label className="mt-2 flex items-center gap-2 text-xs text-neutral-600">
                       <input
                         type="checkbox"
                         checked={autoCreateBanner}
                         onChange={(e) => setAutoCreateBanner(e.target.checked)}
                       />
-                      Publish immediately to customer homepage banner slider
+                      Publish to homepage banner slider
                     </label>
                   </div>
                 )}
 
                 <div>
-                  <label className="text-[11px] font-bold text-gray-600 uppercase">Select Files (Single or Multiple)</label>
+                  <label className="text-xs font-medium text-neutral-600">Select Files</label>
                   <input
                     type="file"
                     multiple
@@ -1004,7 +996,7 @@ const AdminMediaPage = () => {
                         : 'image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm'
                     }
                     onChange={(e) => setSelectedFiles(Array.from(e.target.files || []))}
-                    className="mt-1 w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-blue-50 file:text-blue-700 file:font-bold"
+                    className="mt-1 w-full text-xs text-neutral-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-neutral-200 file:bg-neutral-50 file:text-neutral-800 file:font-medium"
                   />
                 </div>
               </div>
@@ -1014,9 +1006,9 @@ const AdminMediaPage = () => {
                   {selectedFiles.map((f, i) => (
                     <span
                       key={i}
-                      className="text-[11px] font-semibold bg-blue-50 text-blue-800 px-3 py-1 rounded-full border border-blue-100"
+                      className="text-xs bg-neutral-100 text-neutral-800 px-2.5 py-1 rounded-md"
                     >
-                      {f.name} ({f.type || 'file'} • {formatBytes(f.size)})
+                      {f.name} ({formatBytes(f.size)})
                     </span>
                   ))}
                 </div>
@@ -1025,28 +1017,30 @@ const AdminMediaPage = () => {
               <button
                 type="submit"
                 disabled={isUploading || selectedFiles.length === 0}
-                className="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-lg shadow-blue-500/25 disabled:opacity-50 flex items-center gap-2"
+                className="px-5 py-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium disabled:opacity-50 flex items-center gap-2 transition-colors"
               >
-                <FiUploadCloud className="text-base" />
+                <FiUploadCloud className="text-sm" />
                 <span>Upload to Google Drive</span>
               </button>
             </form>
 
-            {/* Filter Pills */}
+            {/* Filter Tabs */}
             <div className="flex flex-wrap gap-2">
-              {['all', 'product', 'video', 'banner', 'category', 'logo', 'about', 'website'].map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setMediaFilter(t)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold capitalize border transition-all ${
-                    mediaFilter === t
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300'
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
+              {['all', 'product', 'video', 'banner', 'category', 'logo', 'about', 'website'].map(
+                (t) => (
+                  <button
+                    key={t}
+                    onClick={() => setMediaFilter(t)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize border transition-colors ${
+                      mediaFilter === t
+                        ? 'bg-neutral-900 text-white border-neutral-900'
+                        : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                )
+              )}
             </div>
 
             {/* Media Grid */}
@@ -1056,9 +1050,9 @@ const AdminMediaPage = () => {
                 return (
                   <div
                     key={item._id}
-                    className="bg-white/80 backdrop-blur-xl border border-blue-100 rounded-2xl overflow-hidden shadow-sm flex flex-col"
+                    className="bg-white border border-neutral-200/80 rounded-xl overflow-hidden flex flex-col"
                   >
-                    <div className="h-44 bg-gray-100 relative overflow-hidden">
+                    <div className="h-44 bg-neutral-100 relative overflow-hidden">
                       {isVideo ? (
                         <video
                           src={normalizeMediaUrl(item.mediaUrl)}
@@ -1074,36 +1068,36 @@ const AdminMediaPage = () => {
                           className="w-full h-full object-cover"
                         />
                       )}
-                      <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-bold">
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/65 text-white text-[10px] font-medium">
                         {item.folder}
                       </span>
                     </div>
 
                     <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
                       <div>
-                        <p className="text-xs font-bold text-gray-900 truncate" title={item.fileName}>
+                        <p className="text-xs font-medium text-neutral-900 truncate" title={item.fileName}>
                           {item.fileName}
                         </p>
-                        <p className="text-[10px] text-gray-500 font-medium mt-0.5">
-                          {item.mimeType} • {formatBytes(item.fileSize)}
+                        <p className="text-[11px] text-neutral-500 mt-0.5">
+                          {item.mimeType} · {formatBytes(item.fileSize)}
                         </p>
-                        <p className="text-[10px] text-gray-400 font-mono truncate mt-0.5">
-                          Drive ID: {item.driveFileId}
+                        <p className="text-[10px] text-neutral-400 font-mono truncate mt-0.5">
+                          {item.driveFileId}
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
+                      <div className="flex items-center gap-2 pt-2 border-t border-neutral-100">
                         <button
                           onClick={() => {
                             navigator.clipboard?.writeText(item.mediaUrl);
-                            flashSuccess('Media URL copied!');
+                            flashSuccess('Media URL copied.');
                           }}
-                          className="px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold flex items-center gap-1"
+                          className="px-2.5 py-1.5 rounded-md border border-neutral-200 hover:border-neutral-400 text-neutral-700 text-xs font-medium flex items-center gap-1"
                         >
-                          <FiCopy /> URL
+                          <FiCopy className="text-[11px]" /> URL
                         </button>
-                        <label className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
-                          <FiRefreshCw /> Replace
+                        <label className="px-2.5 py-1.5 rounded-md border border-neutral-200 hover:border-neutral-400 text-neutral-700 text-xs font-medium flex items-center gap-1 cursor-pointer">
+                          <FiRefreshCw className="text-[11px]" /> Replace
                           <input
                             type="file"
                             className="hidden"
@@ -1112,9 +1106,9 @@ const AdminMediaPage = () => {
                         </label>
                         <button
                           onClick={() => handleDeleteMedia(item._id)}
-                          className="ml-auto px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold flex items-center gap-1"
+                          className="ml-auto px-2.5 py-1.5 rounded-md border border-neutral-200 hover:border-red-300 text-red-600 text-xs font-medium flex items-center gap-1"
                         >
-                          <FiTrash2 /> Delete
+                          <FiTrash2 className="text-[11px]" /> Delete
                         </button>
                       </div>
                     </div>

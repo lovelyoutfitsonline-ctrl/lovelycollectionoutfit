@@ -1,68 +1,117 @@
-import React, { useContext } from 'react';
+import React, { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShopContext } from '../context/ShopContext';
-import { FiChevronLeft, FiHeart, FiShoppingBag } from 'react-icons/fi';
+import { FiChevronLeft, FiHeart, FiShoppingBag, FiCheck } from 'react-icons/fi';
+import MediaImage from '../components/MediaImage';
 
 const WishlistPage = () => {
   const navigate = useNavigate();
   const { wishlist, toggleWishlist, addToCart } = useContext(ShopContext);
+  const [toastMessage, setToastMessage] = useState('');
+
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(''), 2200);
+  };
 
   return (
     <div className="w-full min-h-screen bg-white pb-24">
-      {/* Header */}
-      <div className="flex items-center gap-4 px-6 pt-6 mb-8">
-        <button onClick={() => navigate(-1)} className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center">
-          <FiChevronLeft className="text-blue-600 text-xl" />
-        </button>
-        <h1 className="text-2xl font-bold text-gray-800">My Wishlist</h1>
-      </div>
-
-      {wishlist.length === 0 ? (
-        <div className="flex flex-col items-center justify-center pt-20 px-10">
-          <div className="w-24 h-24 bg-red-50 rounded-full flex items-center justify-center mb-6">
-            <FiHeart className="text-4xl text-red-200" />
-          </div>
-          <h2 className="text-xl font-bold text-gray-800 mb-2">Wishlist is empty</h2>
-          <p className="text-gray-500 text-center mb-8">Save items you love to your wishlist to find them later.</p>
-          <button 
-            onClick={() => navigate('/products')}
-            className="bg-blue-600 text-white px-8 py-3 rounded-2xl font-bold shadow-lg shadow-blue-500/30"
-          >
-            Explore Products
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-4 px-6">
-          {wishlist.map((item) => (
-            <div key={item._id || item.id} className="bg-white border border-blue-50 p-3 rounded-2xl flex flex-col gap-2 shadow-sm relative">
-              <button 
-                onClick={() => toggleWishlist(item)}
-                className="absolute top-2 right-2 w-7 h-7 rounded-full bg-white flex items-center justify-center shadow-sm z-10"
-              >
-                <FiHeart className="text-red-500 fill-red-500 text-sm" />
-              </button>
-              <div 
-                onClick={() => navigate(`/product/${item._id || item.id}`)}
-                className="w-full h-32 rounded-xl bg-blue-50 overflow-hidden cursor-pointer"
-              >
-                <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-              </div>
-              <div className="mt-1">
-                <h3 className="text-sm font-bold text-gray-800 truncate">{item.name}</h3>
-                <div className="flex justify-between items-center mt-2">
-                  <span className="text-sm font-black text-blue-600">₹{item.price}</span>
-                  <button 
-                    onClick={() => addToCart(item)}
-                    className="w-7 h-7 rounded-full bg-blue-600 flex items-center justify-center text-white"
-                  >
-                    <FiShoppingBag className="text-sm" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+      {toastMessage && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg flex items-center gap-2">
+          <FiCheck className="text-emerald-400 text-sm" />
+          <span>{toastMessage}</span>
         </div>
       )}
+
+      {/* Header */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigate(-1)}
+              className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+              aria-label="Go Back"
+            >
+              <FiChevronLeft className="text-xl" />
+            </button>
+            <h1 className="text-[16px] font-semibold text-neutral-950">Wishlist</h1>
+          </div>
+          {wishlist.length > 0 && (
+            <span className="text-xs text-neutral-400">{wishlist.length} saved</span>
+          )}
+        </div>
+      </header>
+
+      <div className="max-w-5xl mx-auto px-4 pt-5">
+        {wishlist.length === 0 ? (
+          <div className="flex flex-col items-center justify-center pt-20 text-center">
+            <div className="w-14 h-14 rounded-full bg-neutral-100 flex items-center justify-center mb-4">
+              <FiHeart className="text-2xl text-neutral-400" />
+            </div>
+            <h2 className="text-base font-semibold text-neutral-900 mb-1">Nothing saved yet</h2>
+            <p className="text-sm text-neutral-500 max-w-xs mb-6">
+              Tap the heart icon on styles you like to find them easily later.
+            </p>
+            <button
+              onClick={() => navigate('/products')}
+              className="bg-neutral-900 hover:bg-neutral-800 text-white px-6 py-3 rounded-lg text-sm font-medium transition-colors"
+            >
+              Explore Collection
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3.5 gap-y-6">
+            {wishlist.map((item) => (
+              <article key={item._id || item.id} className="group flex flex-col">
+                <div className="w-full aspect-[3/4] rounded-lg bg-neutral-100 relative overflow-hidden">
+                  <MediaImage
+                    src={item.thumbnailUrl || item.image}
+                    mediaId={Array.isArray(item.mediaIds) ? item.mediaIds[0] : null}
+                    alt={item.name}
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 cursor-pointer"
+                    onClick={() => navigate(`/product/${item._id || item.id}`)}
+                  />
+                  <button
+                    onClick={() => toggleWishlist(item)}
+                    className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors z-10"
+                    aria-label="Remove from wishlist"
+                  >
+                    <FiHeart className="text-red-500 fill-red-500 text-sm" />
+                  </button>
+                </div>
+
+                <div className="pt-2.5 flex flex-col flex-grow justify-between">
+                  <div
+                    className="cursor-pointer"
+                    onClick={() => navigate(`/product/${item._id || item.id}`)}
+                  >
+                    {item.category && (
+                      <p className="text-[11px] text-neutral-400 font-medium">{item.category}</p>
+                    )}
+                    <h3 className="text-[13px] font-medium text-neutral-900 truncate mt-0.5">
+                      {item.name}
+                    </h3>
+                    <span className="text-[14px] font-semibold text-neutral-950 mt-1 block">
+                      ₹{item.price}
+                    </span>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      addToCart(item);
+                      showToast('Added to bag');
+                    }}
+                    className="mt-2.5 w-full py-2 rounded-lg border border-neutral-200 hover:border-neutral-900 hover:bg-neutral-900 hover:text-white text-neutral-900 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <FiShoppingBag className="text-xs" />
+                    <span>Move to Bag</span>
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

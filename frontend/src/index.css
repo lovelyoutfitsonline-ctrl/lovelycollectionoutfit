@@ -4,17 +4,14 @@
 
 @layer base {
   html, body {
-    font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #ffffff;
+    color: #111111;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
 @layer utilities {
-  .glass {
-    @apply bg-white bg-opacity-20 backdrop-blur-lg border border-white border-opacity-30 shadow-glass rounded-2xl;
-  }
-  .glass-nav {
-    @apply bg-skyBlue bg-opacity-80 backdrop-blur-md border-t border-white border-opacity-40 shadow-[0_-8px_32px_rgba(135,206,235,0.4)];
-  }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
@@ -24,22 +21,21 @@
   }
 }
 
-/* Custom Splash Screen Animations */
 @keyframes splash-pulse {
   0%, 100% {
-    transform: scale(1.0);
-    filter: drop-shadow(0 0 15px rgba(59, 130, 246, 0.3));
+    transform: scale(1);
+    opacity: 0.92;
   }
   50% {
-    transform: scale(1.06);
-    filter: drop-shadow(0 0 30px rgba(59, 130, 246, 0.6));
+    transform: scale(1.03);
+    opacity: 1;
   }
 }
 
 @keyframes splash-fade-in-up {
   0% {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(12px);
   }
   100% {
     opacity: 1;
@@ -61,10 +57,9 @@
 }
 
 .animate-splash-text {
-  animation: splash-fade-in-up 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: splash-fade-in-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-splash-line {
-  animation: splash-line 2.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: splash-line 2.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
-
