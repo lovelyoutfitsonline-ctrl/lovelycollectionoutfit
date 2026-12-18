@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Feedback = require('../models/Feedback');
+const { triggerFeedbackDriveSync } = require('../services/driveDataSyncService');
 
 // Get all feedback
 router.get('/', async (req, res) => {
@@ -14,9 +15,17 @@ router.get('/', async (req, res) => {
 
 // Post feedback (from customer)
 router.post('/', async (req, res) => {
-  const feedback = new Feedback(req.body);
+  const feedback = new Feedback({
+    customerName: String(req.body.customerName || '').trim() || 'Customer',
+    rating: Math.min(5, Math.max(1, Number(req.body.rating) || 5)),
+    comment: String(req.body.comment || '').trim(),
+    productId: req.body.productId || undefined,
+  });
   try {
     const newFeedback = await feedback.save();
+    triggerFeedbackDriveSync(newFeedback);
+    const io = req.app.get('io');
+    if (io) io.emit('feedback-updated', newFeedback);
     res.status(201).json(newFeedback);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -31,6 +40,9 @@ router.put('/:id/reply', async (req, res) => {
 
     feedback.reply = req.body.reply;
     const updatedFeedback = await feedback.save();
+    triggerFeedbackDriveSync(updatedFeedback);
+    const io = req.app.get('io');
+    if (io) io.emit('feedback-updated', updatedFeedback);
     res.json(updatedFeedback);
   } catch (err) {
     res.status(400).json({ message: err.message });

@@ -3,6 +3,7 @@ const router = express.Router();
 const mongoose = require('mongoose');
 const Banner = require('../models/Banner');
 const Media = require('../models/Media');
+const { triggerDriveSync } = require('../services/driveDataSyncService');
 
 // Get banners (active by default; pass ?all=true for seller management)
 router.get('/', async (req, res) => {
@@ -44,6 +45,7 @@ router.post('/', async (req, res) => {
     }
     const io = req.app.get('io');
     if (io) io.emit('banners-updated');
+    triggerDriveSync('banners');
     res.status(201).json(newBanner);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -84,6 +86,7 @@ router.put('/:id', async (req, res) => {
 
     const io = req.app.get('io');
     if (io) io.emit('banners-updated');
+    triggerDriveSync('banners');
     res.json(updatedBanner);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -107,6 +110,7 @@ router.delete('/:id', async (req, res) => {
 
     const io = req.app.get('io');
     if (io) io.emit('banners-updated');
+    triggerDriveSync('banners');
     res.json({ message: 'Banner deleted successfully', id: req.params.id });
   } catch (err) {
     res.status(500).json({ message: err.message });

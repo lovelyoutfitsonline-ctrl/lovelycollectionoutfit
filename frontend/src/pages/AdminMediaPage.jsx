@@ -161,6 +161,9 @@ const AdminMediaPage = () => {
       files.forEach((f) => formData.append('files', f));
       formData.append('mediaType', 'product');
       formData.append('category', prodForm.category || 'Men');
+      if (prodForm.name.trim()) {
+        formData.append('productName', prodForm.name.trim());
+      }
       if (editingProductId) {
         formData.append('productId', editingProductId);
       }
@@ -203,6 +206,12 @@ const AdminMediaPage = () => {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('mediaType', 'video');
+      if (prodForm.category) {
+        formData.append('category', prodForm.category);
+      }
+      if (prodForm.name.trim()) {
+        formData.append('productName', prodForm.name.trim());
+      }
       if (editingProductId) {
         formData.append('productId', editingProductId);
       }

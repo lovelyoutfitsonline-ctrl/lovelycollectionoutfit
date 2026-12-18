@@ -3,6 +3,32 @@ const router = express.Router();
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const Notification = require('../models/Notification');
+const { extractPlaceAndPincode, triggerOrderDriveSync } = require('../services/driveDataSyncService');
+
+// Public customer orders feed (shows customer name, total price, place & pincode — never exposes phone or house street)
+router.get('/public', async (req, res) => {
+  try {
+    const orders = await Order.find().sort({ createdAt: -1 }).lean();
+    const publicOrders = orders.map((order) => {
+      const { place, pincode } = extractPlaceAndPincode(order);
+      const itemsCount = (order.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
+      return {
+        _id: order._id,
+        orderId: order.orderId,
+        customerName: order.customerName || 'Customer',
+        total: order.total || 0,
+        place,
+        pincode,
+        itemsCount,
+        status: order.orderStatus || order.status || 'Confirmed',
+        orderDate: order.orderDate || order.createdAt,
+      };
+    });
+    res.json(publicOrders);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
 
 // Get all orders
 router.get('/', async (req, res) => {
@@ -37,7 +63,8 @@ router.post('/', async (req, res) => {
 
     // Notify seller (this would normally be a socket event)
     const io = req.app.get('io');
-    io.emit('new-order', newOrder);
+    if (io) io.emit('new-order', newOrder);
+    triggerOrderDriveSync(newOrder);
     
     res.status(201).json(newOrder);
   } catch (err) {
@@ -82,6 +109,7 @@ router.put('/:id/status', async (req, res) => {
       io.emit('notification', notification);
     }
 
+    triggerOrderDriveSync(updatedOrder);
     res.json(updatedOrder);
   } catch (err) {
     res.status(400).json({ message: err.message });

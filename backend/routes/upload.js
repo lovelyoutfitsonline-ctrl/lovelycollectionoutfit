@@ -54,10 +54,19 @@ router.post('/', (req, res, next) => {
     });
   }
 
-  return localUpload.single('image')(req, res, (err) => {
+  return localUpload.fields([
+    { name: 'image', maxCount: 1 },
+    { name: 'video', maxCount: 1 },
+    { name: 'file', maxCount: 1 },
+  ])(req, res, (err) => {
     if (err) return res.status(400).json({ message: err.message });
-    if (!req.file) return res.status(400).json({ message: 'No file uploaded.' });
-    const imageUrl = buildLocalUrl(req, req.file.filename);
+    const uploaded =
+      (req.files?.image && req.files.image[0]) ||
+      (req.files?.video && req.files.video[0]) ||
+      (req.files?.file && req.files.file[0]) ||
+      null;
+    if (!uploaded) return res.status(400).json({ message: 'No file uploaded.' });
+    const imageUrl = buildLocalUrl(req, uploaded.filename);
     return res.status(201).json({ imageUrl, mediaUrl: imageUrl });
   });
 });

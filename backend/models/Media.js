@@ -35,6 +35,12 @@ const mediaSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    assetKey: {
+      type: String,
+      trim: true,
+      default: null,
+      index: true,
+    },
   },
   { timestamps: true }
 );

@@ -9,7 +9,9 @@ import {
   FiCheck,
   FiMenu,
   FiX,
-  FiInfo
+  FiInfo,
+  FiMessageSquare,
+  FiPackage
 } from 'react-icons/fi';
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa';
 import { ShopContext } from '../context/ShopContext';
@@ -128,6 +130,28 @@ const ProductsPage = () => {
                   )}
                 </span>
                 <span className="text-[15px] font-medium text-neutral-900">Notifications</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/feedback');
+                }}
+                className="w-full flex items-center gap-4 px-3.5 py-3 rounded-xl hover:bg-white/55 transition-colors text-left"
+              >
+                <FiMessageSquare className="text-[21px] text-neutral-900" />
+                <span className="text-[15px] font-medium text-neutral-900">Customer Feedback</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/customer-orders');
+                }}
+                className="w-full flex items-center gap-4 px-3.5 py-3 rounded-xl hover:bg-white/55 transition-colors text-left"
+              >
+                <FiPackage className="text-[21px] text-neutral-900" />
+                <span className="text-[15px] font-medium text-neutral-900">Customer Orders</span>
               </button>
 
               <a

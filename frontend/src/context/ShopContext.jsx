@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect } from 'react';
 import { calculateCartTotals } from '../utils/cartUtils';
 import axios from 'axios';
+import { io } from 'socket.io-client';
 import { BACKEND_URL, API_BASE_URL } from '../config';
 
 export const ShopContext = createContext();
@@ -63,7 +64,7 @@ export const ShopProvider = ({ children }) => {
     fetchProducts();
   }, []);
 
-  // Fetch notifications & keep them updated for real-time unread dot
+  // Fetch notifications & listen over Socket.IO for instant unread red dot
   useEffect(() => {
     const fetchNotifications = async () => {
       try {
@@ -76,9 +77,23 @@ export const ShopProvider = ({ children }) => {
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 10000);
     window.addEventListener('focus', fetchNotifications);
+
+    const socket = io(BACKEND_URL);
+    socket.on('notification', (notif) => {
+      if (notif && notif._id) {
+        setNotifications((prev) => {
+          if (prev.some((n) => n._id === notif._id)) return prev;
+          return [notif, ...prev];
+        });
+      } else {
+        fetchNotifications();
+      }
+    });
+
     return () => {
       clearInterval(interval);
       window.removeEventListener('focus', fetchNotifications);
+      socket.disconnect();
     };
   }, []);
 
@@ -189,7 +204,16 @@ export const ShopProvider = ({ children }) => {
       orderId: `ORD-${Date.now()}`,
       customerName: customerDetails?.name || 'Guest Customer',
       customerPhone: customerDetails?.phone || '0000000000',
-      customerAddress: `${customerDetails?.address || ''}, Landmark: ${customerDetails?.landmark || ''}, Pincode: ${customerDetails?.pincode || ''}`,
+      customerAddress: [
+        customerDetails?.address,
+        customerDetails?.city,
+        customerDetails?.state,
+        customerDetails?.landmark ? `Landmark: ${customerDetails.landmark}` : '',
+        customerDetails?.pincode ? `Pincode: ${customerDetails.pincode}` : ''
+      ].filter(Boolean).join(', '),
+      customerCity: customerDetails?.city || '',
+      customerState: customerDetails?.state || '',
+      customerPincode: customerDetails?.pincode || '',
       items,
       subtotal,
       savings,

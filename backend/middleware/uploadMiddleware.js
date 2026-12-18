@@ -22,10 +22,28 @@ const ALLOWED_VIDEO_MIMES = new Set([
   'video/mp4',
   'video/webm',
   'video/quicktime',
+  'video/x-m4v',
+  'video/3gpp',
+  'video/x-matroska',
 ]);
 
 const ALLOWED_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif']);
-const ALLOWED_VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov']);
+const ALLOWED_VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov', '.m4v', '.3gp', '.mkv']);
+
+const EXT_TO_MIME = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.avif': 'image/avif',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.m4v': 'video/mp4',
+  '.3gp': 'video/3gpp',
+  '.mkv': 'video/x-matroska',
+};
 
 function getMaxImageBytes() {
   const mb = Number(process.env.MAX_IMAGE_SIZE_MB) || 10;
@@ -37,15 +55,30 @@ function getMaxVideoBytes() {
   return mb * 1024 * 1024;
 }
 
+function resolveEffectiveMime(mimeType, originalName) {
+  const lowerMime = String(mimeType || '').toLowerCase().trim();
+  const ext = path.extname(originalName || '').toLowerCase();
+
+  // Mobile clients (Flutter MultipartFile.fromBytes / Android content URIs) often send application/octet-stream
+  if (
+    (!lowerMime || lowerMime === 'application/octet-stream' || lowerMime === 'binary/octet-stream') &&
+    EXT_TO_MIME[ext]
+  ) {
+    return EXT_TO_MIME[ext];
+  }
+  return lowerMime;
+}
+
 function isAllowedFile(mimeType, originalName) {
   const ext = path.extname(originalName || '').toLowerCase();
-  if (ALLOWED_IMAGE_MIMES.has(mimeType) && ALLOWED_IMAGE_EXTS.has(ext)) {
-    return { valid: true, kind: 'image' };
+  const effectiveMime = resolveEffectiveMime(mimeType, originalName);
+  if (ALLOWED_IMAGE_MIMES.has(effectiveMime) && ALLOWED_IMAGE_EXTS.has(ext)) {
+    return { valid: true, kind: 'image', effectiveMime };
   }
-  if (ALLOWED_VIDEO_MIMES.has(mimeType) && ALLOWED_VIDEO_EXTS.has(ext)) {
-    return { valid: true, kind: 'video' };
+  if (ALLOWED_VIDEO_MIMES.has(effectiveMime) && ALLOWED_VIDEO_EXTS.has(ext)) {
+    return { valid: true, kind: 'video', effectiveMime };
   }
-  return { valid: false, kind: null };
+  return { valid: false, kind: null, effectiveMime };
 }
 
 const storage = multer.diskStorage({
@@ -78,6 +111,9 @@ function createMulterInstance() {
         err.code = 'INVALID_FILE_TYPE';
         err.statusCode = 400;
         return cb(err);
+      }
+      if (check.effectiveMime) {
+        file.mimetype = check.effectiveMime;
       }
       cb(null, true);
     },

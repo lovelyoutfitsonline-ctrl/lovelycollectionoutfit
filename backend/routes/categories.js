@@ -3,6 +3,7 @@ const router = express.Router();
 const mongoose = require('mongoose');
 const Category = require('../models/Category');
 const Media = require('../models/Media');
+const { triggerDriveSync, triggerCategoryDriveSync } = require('../services/driveDataSyncService');
 
 // Get all categories
 router.get('/', async (req, res) => {
@@ -34,6 +35,7 @@ router.post('/', async (req, res) => {
         $set: { linkedEntityType: 'Category', linkedEntityId: newCategory._id },
       });
     }
+    triggerCategoryDriveSync(newCategory);
     res.status(201).json(newCategory);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -53,6 +55,7 @@ router.delete('/:name', async (req, res) => {
         { $set: { linkedEntityType: null, linkedEntityId: null } }
       );
     }
+    triggerDriveSync('categories');
     res.json({ message: 'Category deleted successfully' });
   } catch (err) {
     res.status(500).json({ message: err.message });

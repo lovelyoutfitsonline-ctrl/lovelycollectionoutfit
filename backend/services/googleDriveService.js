@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { Readable } = require('stream');
 const {
   getDriveClient,
   getGoogleDriveCredentials,
@@ -20,6 +21,9 @@ const REQUIRED_FOLDERS = [
   'LOGOS',
   'WEBSITE_MEDIA',
   'PRODUCT_VIDEOS',
+  'DATA',
+  'CUSTOMER_FEEDBACK',
+  'CUSTOMER_ORDERS',
 ];
 
 const folderCache = new Map();
@@ -173,10 +177,30 @@ async function ensureFolderStructure() {
   return result;
 }
 
+function sanitizeFolderSegment(value, maxLen = 60) {
+  return String(value || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, maxLen);
+}
+
+function normalizeCategorySegment(category) {
+  const cleaned = sanitizeFolderSegment(category);
+  if (!cleaned) return '';
+  if (cleaned === 'MEN' || cleaned === 'MENS') return 'MEN';
+  if (cleaned === 'WOMEN' || cleaned === 'WOMENS') return 'WOMEN';
+  if (cleaned === 'KIDS' || cleaned === 'KID') return 'KIDS';
+  return cleaned;
+}
+
 /**
- * Maps mediaType + optional category/folder to the standardized Google Drive subfolder.
+ * Maps mediaType + optional category/productName/folder to the standardized Google Drive subfolder.
+ * - New categories get CATEGORIES/<CATEGORY> and PRODUCTS/<CATEGORY>.
+ * - Products under a category store images, videos, and details together inside PRODUCTS/<CATEGORY>/<PRODUCT_NAME>.
  */
-function resolveFolderPath({ mediaType = 'product', category = '', folder = '' } = {}) {
+function resolveFolderPath({ mediaType = 'product', category = '', productName = '', folder = '' } = {}) {
   if (folder && typeof folder === 'string' && folder.trim()) {
     const cleaned = folder
       .trim()
@@ -187,22 +211,24 @@ function resolveFolderPath({ mediaType = 'product', category = '', folder = '' }
   }
 
   const normalizedType = String(mediaType || 'product').toLowerCase();
-  const normalizedCategory = String(category || '').trim().toUpperCase();
+  const catSeg = normalizeCategorySegment(category);
+  const prodSeg = sanitizeFolderSegment(productName);
 
-  if (normalizedType === 'video') return 'PRODUCT_VIDEOS';
+  if (normalizedType === 'video') {
+    if (catSeg && prodSeg) return `PRODUCTS/${catSeg}/${prodSeg}`;
+    if (catSeg) return `PRODUCTS/${catSeg}`;
+    return 'PRODUCT_VIDEOS';
+  }
   if (normalizedType === 'banner') return 'BANNERS';
-  if (normalizedType === 'category') return 'CATEGORIES';
+  if (normalizedType === 'category') {
+    return catSeg ? `CATEGORIES/${catSeg}` : 'CATEGORIES';
+  }
   if (normalizedType === 'logo') return 'LOGOS';
   if (normalizedType === 'about' || normalizedType === 'website') return 'WEBSITE_MEDIA';
 
   if (normalizedType === 'product') {
-    if (normalizedCategory === 'MEN' || normalizedCategory === 'MENS') return 'PRODUCTS/MEN';
-    if (normalizedCategory === 'WOMEN' || normalizedCategory === 'WOMENS') return 'PRODUCTS/WOMEN';
-    if (normalizedCategory === 'KIDS' || normalizedCategory === 'KID') return 'PRODUCTS/KIDS';
-    if (normalizedCategory) {
-      const safeSub = normalizedCategory.replace(/[^A-Z0-9_-]/g, '_');
-      return `PRODUCTS/${safeSub}`;
-    }
+    if (catSeg && prodSeg) return `PRODUCTS/${catSeg}/${prodSeg}`;
+    if (catSeg) return `PRODUCTS/${catSeg}`;
     return 'PRODUCTS';
   }
 
@@ -404,6 +430,87 @@ async function getFileStream(driveFileId, rangeHeader = null) {
   };
 }
 
+/**
+ * Creates or updates a JSON file in-place inside ECOMMERCE_STORAGE/<folderPath> on Google Drive.
+ * Used to mirror product details, descriptions, banners, categories, and site-asset metadata in Drive.
+ */
+async function upsertJsonFile({ fileName, data, folderPath = 'DATA' }) {
+  const { folderId, normalizedPath } = await ensureFolderPath(folderPath);
+  const drive = activeDriveClient();
+  const safeName = escapeDriveQueryValue(fileName);
+  const query = `name='${safeName}' and '${escapeDriveQueryValue(folderId)}' in parents and trashed=false`;
+
+  const existingId = await withRetry(
+    async () => {
+      const res = await drive.files.list({
+        q: query,
+        fields: 'files(id, name)',
+        spaces: 'drive',
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: true,
+        pageSize: 1,
+      });
+      return res?.data?.files?.[0]?.id || null;
+    },
+    { label: `findJsonFile(${fileName})` }
+  );
+
+  const jsonBuffer = Buffer.from(JSON.stringify(data, null, 2), 'utf8');
+
+  if (existingId) {
+    const updated = await withRetry(
+      async () => {
+        const res = await drive.files.update({
+          fileId: existingId,
+          requestBody: { name: fileName },
+          media: {
+            mimeType: 'application/json',
+            body: Readable.from([jsonBuffer]),
+          },
+          fields: 'id, name, size, modifiedTime',
+          supportsAllDrives: true,
+        });
+        return res.data;
+      },
+      { label: `updateJsonFile(${fileName})` }
+    );
+    return {
+      driveFileId: updated.id,
+      fileName: updated.name || fileName,
+      folder: normalizedPath,
+      fileSize: Number(updated.size) || jsonBuffer.length,
+      updated: true,
+    };
+  }
+
+  const created = await withRetry(
+    async () => {
+      const res = await drive.files.create({
+        requestBody: {
+          name: fileName,
+          parents: [folderId],
+        },
+        media: {
+          mimeType: 'application/json',
+          body: Readable.from([jsonBuffer]),
+        },
+        fields: 'id, name, size, modifiedTime',
+        supportsAllDrives: true,
+      });
+      return res.data;
+    },
+    { label: `createJsonFile(${fileName})` }
+  );
+
+  return {
+    driveFileId: created.id,
+    fileName: created.name || fileName,
+    folder: normalizedPath,
+    fileSize: Number(created.size) || jsonBuffer.length,
+    updated: false,
+  };
+}
+
 function getProviderStatus() {
   const { clientEmail, rootFolderId } = getGoogleDriveCredentials();
   const authMode = injectedMockDriveClient ? 'mock' : getAuthMode();
@@ -432,6 +539,7 @@ module.exports = {
   getFileMetadata,
   deleteFile,
   getFileStream,
+  upsertJsonFile,
   getProviderStatus,
   setDriveClientForTesting,
   clearFolderCache,

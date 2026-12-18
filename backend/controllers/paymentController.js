@@ -6,6 +6,7 @@ const Order = require('../models/Order');
 const Product = require('../models/Product');
 const SellerWallet = require('../models/SellerWallet');
 const Category = require('../models/Category');
+const { triggerOrderDriveSync } = require('../services/driveDataSyncService');
 
 // Initialize Razorpay instance helper
 const getRazorpayInstance = () => {
@@ -365,7 +366,16 @@ exports.verifyPayment = async (req, res) => {
           sellerId: 'platform_seller',
           customerName: customerDetails.name || 'Valued Customer',
           customerPhone: customerDetails.phone || '0000000000',
-          customerAddress: `${customerDetails.address || ''}, Landmark: ${customerDetails.landmark || ''}, Pincode: ${customerDetails.pincode || ''}`,
+          customerAddress: [
+            customerDetails.address,
+            customerDetails.city,
+            customerDetails.state,
+            customerDetails.landmark ? `Landmark: ${customerDetails.landmark}` : '',
+            customerDetails.pincode ? `Pincode: ${customerDetails.pincode}` : ''
+          ].filter(Boolean).join(', '),
+          customerCity: customerDetails.city || '',
+          customerState: customerDetails.state || '',
+          customerPincode: customerDetails.pincode || '',
           items: cart.map(item => ({
             productId: item.productId || item._id || item.id,
             name: item.name,
@@ -383,6 +393,7 @@ exports.verifyPayment = async (req, res) => {
           orderStatus: 'CONFIRMED'
         });
         await order.save();
+        triggerOrderDriveSync(order);
 
         // Safely deplete stock in database
         for (const item of order.items) {
@@ -485,7 +496,16 @@ exports.handleWebhook = async (req, res) => {
           sellerId: 'platform_seller',
           customerName: customerDetails.name,
           customerPhone: customerDetails.phone,
-          customerAddress: `${customerDetails.address}, Landmark: ${customerDetails.landmark}, Pincode: ${customerDetails.pincode}`,
+          customerAddress: [
+            customerDetails.address,
+            customerDetails.city,
+            customerDetails.state,
+            customerDetails.landmark ? `Landmark: ${customerDetails.landmark}` : '',
+            customerDetails.pincode ? `Pincode: ${customerDetails.pincode}` : ''
+          ].filter(Boolean).join(', '),
+          customerCity: customerDetails.city || '',
+          customerState: customerDetails.state || '',
+          customerPincode: customerDetails.pincode || '',
           items: cart.map(item => ({
             productId: item.productId || item._id || item.id,
             name: item.name,
@@ -503,6 +523,7 @@ exports.handleWebhook = async (req, res) => {
           orderStatus: 'CONFIRMED'
         });
         await order.save();
+        triggerOrderDriveSync(order);
 
         const io = req.app.get('io');
         if (io) {

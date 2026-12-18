@@ -6,6 +6,7 @@ const Category = require('../models/Category');
 const { getStorageProvider } = require('../services/storageProvider');
 const { processUploadedMedia, safeUnlink } = require('../services/imageProcessor');
 const { TMP_DIR, ALLOWED_VIDEO_MIMES } = require('../middleware/uploadMiddleware');
+const { syncAllDataToDrive, triggerDriveSync } = require('../services/driveDataSyncService');
 
 const VALID_MEDIA_TYPES = new Set([
   'product',
@@ -86,9 +87,11 @@ async function processAndStoreFile(file, req) {
   const storage = getStorageProvider();
   const mediaType = normalizeMediaType(req.body?.mediaType, file.mimetype);
   const category = (req.body?.category || '').trim();
+  const productName = (req.body?.productName || '').trim();
   const folderPath = storage.resolveFolderPath({
     mediaType,
     category,
+    productName,
     folder: req.body?.folder,
   });
   const isPublic = req.body?.isPublic === 'false' || req.body?.isPublic === false ? false : true;
@@ -180,9 +183,13 @@ async function processAndStoreFile(file, req) {
       provider: uploadedMain.provider || 'google_drive',
       sha256: processed.sha256,
       isPublic,
+      assetKey: req.body?.assetKey ? String(req.body.assetKey).trim() : null,
     });
 
     await mediaDoc.save();
+    if (mediaDoc.assetKey) {
+      triggerDriveSync('site-assets');
+    }
 
     await linkMediaToEntity(mediaDoc, {
       productId: req.body?.productId,
@@ -576,6 +583,40 @@ async function deleteMedia(req, res) {
   }
 }
 
+async function getSiteAssets(req, res) {
+  try {
+    const records = await Media.find({ assetKey: { $ne: null } })
+      .sort({ updatedAt: -1 })
+      .lean();
+    const assets = {};
+    for (const item of records) {
+      if (item.assetKey && !assets[item.assetKey]) {
+        assets[item.assetKey] = {
+          mediaId: String(item._id),
+          driveFileId: item.driveFileId,
+          mediaUrl: item.mediaUrl,
+          thumbnailUrl: item.thumbnailUrl,
+          mimeType: item.mimeType,
+          fileSize: item.fileSize,
+          folder: item.folder,
+        };
+      }
+    }
+    return res.json({ success: true, assets });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function syncCatalogToDrive(req, res) {
+  try {
+    const result = await syncAllDataToDrive();
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return res.status(502).json({ success: false, message: err.message });
+  }
+}
+
 async function getStorageStatus(req, res) {
   try {
     const storage = getStorageProvider();
@@ -600,6 +641,8 @@ module.exports = {
   streamMediaById,
   replaceMedia,
   deleteMedia,
+  getSiteAssets,
+  syncCatalogToDrive,
   getStorageStatus,
   processAndStoreFile,
 };

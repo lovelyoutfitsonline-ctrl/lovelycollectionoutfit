@@ -1,9 +1,34 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiChevronLeft, FiArrowRight } from 'react-icons/fi';
+import axios from 'axios';
+import { API_BASE_URL } from '../config';
+import MediaImage from '../components/MediaImage';
 
 const OffersPage = () => {
   const navigate = useNavigate();
+  const [siteAssets, setSiteAssets] = useState({});
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const loadOfferPosters = async () => {
+      try {
+        const res = await axios.get(`${API_BASE_URL}/media/site-assets`);
+        if (active && res.data?.assets) {
+          setSiteAssets(res.data.assets);
+        }
+      } catch (err) {
+        console.error('Error loading offer posters from cloud storage:', err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadOfferPosters();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleBannerClick = (offerType) => {
     navigate(`/products?offer=${offerType}`);
@@ -14,14 +39,14 @@ const OffersPage = () => {
       code: 'COMBO300',
       title: 'Any 4 Shirts for ₹999',
       subtitle: 'Mix and match from our ₹300 combo collection.',
-      image: '/combo300_banner.png',
+      asset: siteAssets.offer_combo300 || null,
       alt: '4 Shirts for 999',
     },
     {
       code: 'COMBO200',
       title: 'Any 3 Items for ₹500',
       subtitle: 'Value pack picks from our ₹200 everyday collection.',
-      image: '/combo200_banner.png',
+      asset: siteAssets.offer_combo200 || null,
       alt: '3 Shirts for 500',
     },
   ];
@@ -50,11 +75,16 @@ const OffersPage = () => {
             className="group border border-neutral-200/80 rounded-xl overflow-hidden bg-white cursor-pointer hover:border-neutral-400 transition-colors"
           >
             <div className="w-full aspect-[16/10] bg-neutral-100 overflow-hidden">
-              <img
-                src={offer.image}
-                alt={offer.alt}
-                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
-              />
+              {loading && !offer.asset ? (
+                <div className="w-full h-full bg-neutral-100" />
+              ) : (
+                <MediaImage
+                  src={offer.asset?.mediaUrl || ''}
+                  mediaId={offer.asset?.mediaId || null}
+                  alt={offer.alt}
+                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                />
+              )}
             </div>
             <div className="p-4 flex items-center justify-between gap-4">
               <div>

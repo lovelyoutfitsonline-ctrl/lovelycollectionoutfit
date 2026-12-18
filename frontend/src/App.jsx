@@ -18,6 +18,8 @@ import NotificationsPage from './pages/NotificationsPage'
 import OffersPage from './pages/OffersPage'
 import AboutPage from './pages/AboutPage'
 import AdminMediaPage from './pages/AdminMediaPage'
+import CustomerFeedbackPage from './pages/CustomerFeedbackPage'
+import CustomerOrdersFeedPage from './pages/CustomerOrdersFeedPage'
 import SplashEffect from './components/SplashEffect'
 import { useState, useEffect } from 'react'
 
@@ -51,6 +53,8 @@ function App() {
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/feedback" element={<CustomerFeedbackPage />} />
+              <Route path="/customer-orders" element={<CustomerOrdersFeedPage />} />
               <Route path="/admin" element={<AdminMediaPage />} />
               <Route path="/offers" element={<OffersPage />} />
               <Route path="/product/:id" element={<ProductDetailPage />} />
