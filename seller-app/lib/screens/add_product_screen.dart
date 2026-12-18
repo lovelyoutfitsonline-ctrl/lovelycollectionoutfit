@@ -25,6 +25,12 @@ class _AddProductScreenState extends State<AddProductScreen> {
   List<XFile> _productImageFiles = [];
   List<Uint8List> _productImageBytesList = [];
   List<String> _existingImageUrls = [];
+  List<String> _existingMediaIds = [];
+  XFile? _productVideoFile;
+  Uint8List? _productVideoBytes;
+  String? _existingVideoUrl;
+  String? _existingVideoMediaId;
+  String _uploadStatusText = '';
   XFile? _categoryImageFile;
   Uint8List? _categoryImageBytes;
   bool _isMediaHovered = false;
@@ -60,6 +66,22 @@ class _AddProductScreenState extends State<AddProductScreen> {
       }
       if (_existingImageUrls.isEmpty && widget.product!['image'] != null && widget.product!['image'].toString().isNotEmpty) {
         _existingImageUrls.add(widget.product!['image'].toString());
+      }
+      if (widget.product!['mediaIds'] is List) {
+        for (var m in widget.product!['mediaIds']) {
+          if (m is Map && m['_id'] != null) {
+            _existingMediaIds.add(m['_id'].toString());
+          } else if (m != null && m.toString().isNotEmpty) {
+            _existingMediaIds.add(m.toString());
+          }
+        }
+      }
+      if (widget.product!['video'] != null && widget.product!['video'].toString().isNotEmpty) {
+        _existingVideoUrl = widget.product!['video'].toString();
+      }
+      if (widget.product!['videoMediaId'] != null) {
+        final vId = widget.product!['videoMediaId'];
+        _existingVideoMediaId = vId is Map ? vId['_id']?.toString() : vId.toString();
       }
       
       final combo = widget.product!['combo_group'];
@@ -157,6 +179,32 @@ class _AddProductScreenState extends State<AddProductScreen> {
     }
   }
 
+  Future<void> _pickProductVideo() async {
+    final ImagePicker picker = ImagePicker();
+    try {
+      final XFile? video = await picker.pickVideo(source: ImageSource.gallery);
+      if (video != null) {
+        final bytes = await video.readAsBytes();
+        setState(() {
+          _productVideoFile = video;
+          _productVideoBytes = bytes;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not pick video: $e')),
+        );
+      }
+    }
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  }
+
   Future<void> _publishProduct() async {
     if (_nameController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -186,45 +234,101 @@ class _AddProductScreenState extends State<AddProductScreen> {
       return;
     }
 
+    if (_existingImageUrls.isEmpty && _productImageFiles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please add at least one product image')),
+      );
+      return;
+    }
+
     setState(() {
       _isLoading = true;
+      _uploadStatusText = 'Uploading media to cloud storage...';
     });
 
     try {
       List<String> finalImageUrls = List<String>.from(_existingImageUrls);
-      
+      List<String> finalMediaIds = List<String>.from(_existingMediaIds);
+      String? primaryThumbnailUrl;
+
       if (_productImageFiles.isNotEmpty && _productImageBytesList.isNotEmpty) {
         for (int i = 0; i < _productImageFiles.length; i++) {
-          try {
-            final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
-            final request = http.MultipartRequest('POST', uploadUri);
-            
-            request.files.add(
-              http.MultipartFile.fromBytes(
-                'image',
-                _productImageBytesList[i],
-                filename: _productImageFiles[i].name,
-              ),
-            );
+          setState(() {
+            _uploadStatusText = 'Uploading image ${i + 1} of ${_productImageFiles.length}...';
+          });
+          final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
+          final request = http.MultipartRequest('POST', uploadUri);
+          request.fields['mediaType'] = 'product';
+          request.fields['category'] = _selectedCategory;
 
-            final streamedResponse = await request.send();
-            final uploadResponse = await http.Response.fromStream(streamedResponse);
+          request.files.add(
+            http.MultipartFile.fromBytes(
+              'image',
+              _productImageBytesList[i],
+              filename: _productImageFiles[i].name,
+            ),
+          );
 
-            if (uploadResponse.statusCode == 201) {
-              final uploadData = jsonDecode(uploadResponse.body);
-              if (uploadData['imageUrl'] != null) {
-                finalImageUrls.add(uploadData['imageUrl']);
-              }
+          final streamedResponse = await request.send();
+          final uploadResponse = await http.Response.fromStream(streamedResponse);
+
+          if (uploadResponse.statusCode == 201 || uploadResponse.statusCode == 200) {
+            final uploadData = jsonDecode(uploadResponse.body);
+            final imgUrl = uploadData['mediaUrl'] ?? uploadData['imageUrl'];
+            if (imgUrl != null) {
+              finalImageUrls.add(imgUrl.toString());
             }
-          } catch (e) {
-            print('Error uploading file $i: $e');
+            if (uploadData['mediaId'] != null) {
+              finalMediaIds.add(uploadData['mediaId'].toString());
+            } else if (uploadData['media'] is Map && uploadData['media']['_id'] != null) {
+              finalMediaIds.add(uploadData['media']['_id'].toString());
+            }
+            if (primaryThumbnailUrl == null &&
+                uploadData['media'] is Map &&
+                uploadData['media']['thumbnailUrl'] != null) {
+              primaryThumbnailUrl = uploadData['media']['thumbnailUrl'].toString();
+            }
+          } else {
+            throw Exception('Image ${i + 1} upload failed (${uploadResponse.statusCode})');
           }
         }
       }
 
-      if (finalImageUrls.isEmpty) {
-        finalImageUrls.add('https://images.unsplash.com/photo-1594932224010-74f43a163102?w=500');
+      // Upload optional product video to Google Drive (PRODUCT_VIDEOS)
+      String? finalVideoUrl = _existingVideoUrl;
+      String? finalVideoMediaId = _existingVideoMediaId;
+      if (_productVideoFile != null && _productVideoBytes != null) {
+        setState(() {
+          _uploadStatusText = 'Uploading product video...';
+        });
+        final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
+        final request = http.MultipartRequest('POST', uploadUri);
+        request.fields['mediaType'] = 'video';
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'video',
+            _productVideoBytes!,
+            filename: _productVideoFile!.name,
+          ),
+        );
+        final streamedResponse = await request.send();
+        final uploadResponse = await http.Response.fromStream(streamedResponse);
+        if (uploadResponse.statusCode == 201 || uploadResponse.statusCode == 200) {
+          final uploadData = jsonDecode(uploadResponse.body);
+          finalVideoUrl = (uploadData['mediaUrl'] ?? uploadData['imageUrl'])?.toString();
+          if (uploadData['mediaId'] != null) {
+            finalVideoMediaId = uploadData['mediaId'].toString();
+          } else if (uploadData['media'] is Map && uploadData['media']['_id'] != null) {
+            finalVideoMediaId = uploadData['media']['_id'].toString();
+          }
+        } else {
+          throw Exception('Video upload failed (${uploadResponse.statusCode})');
+        }
       }
+
+      setState(() {
+        _uploadStatusText = 'Saving product details...';
+      });
 
       final primaryImageUrl = finalImageUrls.first;
 
@@ -249,6 +353,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
         'sizes': sizesPayload,
         'image': primaryImageUrl,
         'images': finalImageUrls,
+        if (primaryThumbnailUrl != null) 'thumbnailUrl': primaryThumbnailUrl,
+        'mediaIds': finalMediaIds,
+        'video': finalVideoUrl ?? '',
+        'videoMediaId': finalVideoMediaId,
         'combo_group': _isOfferProduct ? _selectedOfferType : null,
       };
 
@@ -660,6 +768,84 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        // Optional Product Video Picker
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.indigo[50]?.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.indigo[100]!),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.videocam_outlined, color: Colors.indigo[600], size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _productVideoFile != null
+                          ? _productVideoFile!.name
+                          : (_existingVideoUrl != null && _existingVideoUrl!.isNotEmpty)
+                              ? 'Product video attached'
+                              : 'Product Video (Optional)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: Colors.indigo[900],
+                      ),
+                    ),
+                    Text(
+                      _productVideoBytes != null
+                          ? 'Video • ${_formatFileSize(_productVideoBytes!.length)}'
+                          : 'MP4 / WebM stored in Google Drive',
+                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                    ),
+                  ],
+                ),
+              ),
+              if (_productVideoFile != null || (_existingVideoUrl != null && _existingVideoUrl!.isNotEmpty))
+                IconButton(
+                  tooltip: 'Remove Video',
+                  onPressed: () {
+                    setState(() {
+                      _productVideoFile = null;
+                      _productVideoBytes = null;
+                      _existingVideoUrl = null;
+                      _existingVideoMediaId = null;
+                    });
+                  },
+                  icon: Icon(Icons.close, color: Colors.red[600], size: 18),
+                ),
+              TextButton(
+                onPressed: _pickProductVideo,
+                child: Text(
+                  (_productVideoFile != null || (_existingVideoUrl != null && _existingVideoUrl!.isNotEmpty))
+                      ? 'Replace'
+                      : 'Add Video',
+                  style: TextStyle(color: Colors.indigo[700], fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_isLoading && _uploadStatusText.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 10),
+              Text(
+                _uploadStatusText,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.blue[700]),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -884,9 +1070,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     _errorMessage = null;
                   });
                   try {
-                    // 1. Upload the image
+                    // 1. Upload the image to cloud storage (CATEGORIES folder)
                     final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
                     final request = http.MultipartRequest('POST', uploadUri);
+                    request.fields['mediaType'] = 'category';
                     
                     request.files.add(
                       http.MultipartFile.fromBytes(
@@ -899,17 +1086,20 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     final streamedResponse = await request.send();
                     final uploadResponse = await http.Response.fromStream(streamedResponse);
 
-                    if (uploadResponse.statusCode == 201) {
+                    if (uploadResponse.statusCode == 201 || uploadResponse.statusCode == 200) {
                       final uploadData = jsonDecode(uploadResponse.body);
-                      final imageUrl = uploadData['imageUrl'];
+                      final imageUrl = uploadData['mediaUrl'] ?? uploadData['imageUrl'];
+                      final mediaId = uploadData['mediaId'] ??
+                          (uploadData['media'] is Map ? uploadData['media']['_id'] : null);
 
-                      // 2. Create the Category
+                      // 2. Create the Category with Media reference
                       final response = await http.post(
                         Uri.parse('${ApiConfig.baseUrl}/api/categories'),
                         headers: {'Content-Type': 'application/json'},
                         body: jsonEncode({
                           'name': _categoryController.text,
                           'image': imageUrl,
+                          if (mediaId != null) 'mediaId': mediaId.toString(),
                         }),
                       );
                       

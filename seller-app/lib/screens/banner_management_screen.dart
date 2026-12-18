@@ -208,9 +208,16 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
       text: isEditing ? (existingBanner['title']?.toString() ?? '') : '',
     );
     Uint8List? pickedImageBytes;
+    String? pickedFileName;
     String? pickedMimeType;
     bool isSaving = false;
     String? formError;
+
+    String formatBytes(int bytes) {
+      if (bytes < 1024) return '$bytes B';
+      if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+    }
 
     showModalBottomSheet(
       context: context,
@@ -223,8 +230,8 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
               try {
                 final XFile? picked = await _picker.pickImage(
                   source: ImageSource.gallery,
-                  maxWidth: 1200,
-                  imageQuality: 80,
+                  maxWidth: 1600,
+                  imageQuality: 84,
                 );
                 if (picked != null) {
                   final Uint8List bytes = await picked.readAsBytes();
@@ -236,6 +243,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                           : 'image/jpeg';
                   setModalState(() {
                     pickedImageBytes = bytes;
+                    pickedFileName = picked.name;
                     pickedMimeType = mime;
                     formError = null;
                   });
@@ -261,12 +269,47 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
               });
 
               try {
-                String finalImage;
+                String finalImage = isEditing ? (existingBanner['image']?.toString() ?? '') : '';
+                String? finalMediaId = isEditing ? existingBanner['mediaId']?.toString() : null;
+
+                // Upload banner file to backend cloud storage (Google Drive BANNERS folder) — never store binary in MongoDB
                 if (pickedImageBytes != null) {
-                  final String base64Data = base64Encode(pickedImageBytes!);
-                  finalImage = 'data:${pickedMimeType ?? 'image/jpeg'};base64,$base64Data';
-                } else {
-                  finalImage = existingBanner!['image']?.toString() ?? '';
+                  final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
+                  final uploadReq = http.MultipartRequest('POST', uploadUri);
+                  uploadReq.fields['mediaType'] = 'banner';
+                  uploadReq.files.add(
+                    http.MultipartFile.fromBytes(
+                      'image',
+                      pickedImageBytes!,
+                      filename: pickedFileName ?? 'banner.jpg',
+                    ),
+                  );
+
+                  final streamedRes = await uploadReq.send().timeout(const Duration(seconds: 40));
+                  final uploadRes = await http.Response.fromStream(streamedRes);
+
+                  if (uploadRes.statusCode == 200 || uploadRes.statusCode == 201) {
+                    final uploadData = jsonDecode(uploadRes.body);
+                    finalImage = (uploadData['mediaUrl'] ?? uploadData['imageUrl'] ?? '').toString();
+                    if (uploadData['mediaId'] != null) {
+                      finalMediaId = uploadData['mediaId'].toString();
+                    } else if (uploadData['media'] is Map && uploadData['media']['_id'] != null) {
+                      finalMediaId = uploadData['media']['_id'].toString();
+                    }
+                  } else {
+                    String errDetail = 'Banner upload failed (${uploadRes.statusCode})';
+                    try {
+                      final parsed = jsonDecode(uploadRes.body);
+                      if (parsed is Map && parsed['message'] != null) {
+                        errDetail = parsed['message'].toString();
+                      }
+                    } catch (_) {}
+                    setModalState(() {
+                      isSaving = false;
+                      formError = errDetail;
+                    });
+                    return;
+                  }
                 }
 
                 final Map<String, dynamic> payload = {
@@ -274,6 +317,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                       ? 'Store Banner'
                       : titleController.text.trim(),
                   'image': finalImage,
+                  if (finalMediaId != null) 'mediaId': finalMediaId,
                   'active': isEditing ? (existingBanner['active'] != false) : true,
                 };
 
@@ -395,6 +439,17 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                                     fit: StackFit.expand,
                                     children: [
                                       Image.memory(pickedImageBytes!, fit: BoxFit.cover),
+                                      Positioned(
+                                        left: 10,
+                                        bottom: 10,
+                                        child: _glassPill(
+                                          dark: true,
+                                          child: Text(
+                                            '${pickedMimeType ?? 'image'} • ${formatBytes(pickedImageBytes!.length)}',
+                                            style: const TextStyle(color: Colors.white, fontSize: 11),
+                                          ),
+                                        ),
+                                      ),
                                       Positioned(
                                         right: 10,
                                         bottom: 10,

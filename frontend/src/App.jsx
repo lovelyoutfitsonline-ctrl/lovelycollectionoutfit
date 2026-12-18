@@ -17,12 +17,13 @@ import CheckoutPage from './pages/CheckoutPage'
 import NotificationsPage from './pages/NotificationsPage'
 import OffersPage from './pages/OffersPage'
 import AboutPage from './pages/AboutPage'
+import AdminMediaPage from './pages/AdminMediaPage'
 import SplashEffect from './components/SplashEffect'
 import { useState, useEffect } from 'react'
 
 function App() {
   const location = useLocation();
-  const noNavPages = ['/', '/login', '/terms', '/policy'];
+  const noNavPages = ['/', '/login', '/terms', '/policy', '/admin'];
   const showBottomNav = !noNavPages.includes(location.pathname) && !location.pathname.startsWith('/chat');
   const [showSplash, setShowSplash] = useState(true);
 
@@ -50,6 +51,7 @@ function App() {
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/admin" element={<AdminMediaPage />} />
               <Route path="/offers" element={<OffersPage />} />
               <Route path="/product/:id" element={<ProductDetailPage />} />
               <Route path="/orders" element={<OrdersPage />} />

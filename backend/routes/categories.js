@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const Category = require('../models/Category');
+const Media = require('../models/Media');
 
 // Get all categories
 router.get('/', async (req, res) => {
@@ -14,13 +16,24 @@ router.get('/', async (req, res) => {
 
 // Create a new category
 router.post('/', async (req, res) => {
+  const mediaId =
+    req.body.mediaId && mongoose.Types.ObjectId.isValid(req.body.mediaId)
+      ? req.body.mediaId
+      : null;
+
   const category = new Category({
     name: req.body.name,
-    image: req.body.image
+    image: req.body.image,
+    mediaId,
   });
 
   try {
     const newCategory = await category.save();
+    if (mediaId) {
+      await Media.findByIdAndUpdate(mediaId, {
+        $set: { linkedEntityType: 'Category', linkedEntityId: newCategory._id },
+      });
+    }
     res.status(201).json(newCategory);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -33,6 +46,12 @@ router.delete('/:name', async (req, res) => {
     const deletedCategory = await Category.findOneAndDelete({ name: req.params.name });
     if (!deletedCategory) {
       return res.status(404).json({ message: 'Category not found' });
+    }
+    if (deletedCategory.mediaId) {
+      await Media.updateOne(
+        { _id: deletedCategory.mediaId, linkedEntityId: deletedCategory._id },
+        { $set: { linkedEntityType: null, linkedEntityId: null } }
+      );
     }
     res.json({ message: 'Category deleted successfully' });
   } catch (err) {

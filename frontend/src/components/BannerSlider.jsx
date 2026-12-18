@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { io } from 'socket.io-client';
 import { BACKEND_URL, API_BASE_URL } from '../config';
+import MediaImage from './MediaImage';
 
 const BannerSlider = () => {
   const [banners, setBanners] = useState([]);
@@ -70,14 +71,15 @@ const BannerSlider = () => {
       {banners.map((banner, index) => (
         <div
           key={banner._id || banner.id || index}
-          className={`absolute inset-0 w-full h-full transition-all duration-1000 ease-in-out transform ${
-            index === currentIndex ? 'opacity-100 scale-100 translate-x-0' : 'opacity-0 scale-105 translate-x-full'
-          } ${banner.bgColor || 'bg-gradient-to-r from-blue-600 to-sky-400'} flex items-center justify-center text-center`}
+          className={`absolute inset-0 w-full h-full transition-all duration-1000 ease-in-out transform ${index === currentIndex ? 'opacity-100 scale-100 translate-x-0' : 'opacity-0 scale-105 translate-x-full'
+            } ${banner.bgColor || 'bg-gradient-to-r from-blue-600 to-sky-400'} flex items-center justify-center text-center`}
         >
           {banner.image && (
-            <img 
-              src={banner.image} 
-              alt={banner.title || 'Offer Banner'} 
+            <MediaImage
+              src={banner.image}
+              mediaId={banner.mediaId || null}
+              alt={banner.title || 'Offer Banner'}
+              eager={index === 0}
               className="absolute inset-0 w-full h-full object-cover"
             />
           )}
@@ -93,9 +95,8 @@ const BannerSlider = () => {
               type="button"
               onClick={() => setCurrentIndex(index)}
               aria-label={`Banner ${index + 1}`}
-              className={`h-1.5 rounded-full transition-all duration-500 ${
-                index === currentIndex ? 'w-8 bg-white' : 'w-2 bg-white/40'
-              }`}
+              className={`h-1.5 rounded-full transition-all duration-500 ${index === currentIndex ? 'w-8 bg-white' : 'w-2 bg-white/40'
+                }`}
             />
           ))}
         </div>

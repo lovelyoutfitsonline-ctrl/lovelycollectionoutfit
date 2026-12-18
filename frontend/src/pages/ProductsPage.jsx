@@ -4,6 +4,7 @@ import { FiSearch, FiBell, FiHeart, FiShoppingBag, FiSend, FiCheck, FiMenu, FiX,
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa'
 import { ShopContext } from '../context/ShopContext'
 import BannerSlider from '../components/BannerSlider'
+import MediaImage from '../components/MediaImage'
 const logo = '/image_imgupscaler.ai_V1_Fast__2K-removebg-preview-Photoroom.png';
 
 const ProductsPage = () => {
@@ -193,9 +194,9 @@ const ProductsPage = () => {
       <div className="px-6 mb-8">
         <div className="w-full bg-white border border-blue-100 rounded-full flex items-center px-4 py-3 shadow-[0_4px_20px_rgba(59,130,246,0.08)] focus-within:border-blue-300 transition-colors">
           <FiSearch className="text-blue-500 text-xl mr-3" />
-          <input 
-            type="text" 
-            placeholder="Search premium fashion..." 
+          <input
+            type="text"
+            placeholder="Search premium fashion..."
             className="bg-transparent border-none outline-none w-full text-gray-800 placeholder-gray-400 font-medium"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -217,13 +218,13 @@ const ProductsPage = () => {
           </div>
           <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
             {categories.map((cat, idx) => (
-              <div 
-                key={cat._id || idx} 
+              <div
+                key={cat._id || idx}
                 onClick={() => setActiveCategory(cat.name)}
                 className="flex flex-col items-center gap-2 min-w-[70px] cursor-pointer"
               >
                 <div className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${activeCategory === cat.name ? 'bg-blue-600 shadow-lg shadow-blue-500/30' : 'bg-white border border-blue-100'}`}>
-                  <img src={cat.image} alt={cat.name} className="w-14 h-14 rounded-full object-cover border-2 border-white" />
+                  <MediaImage src={cat.image} mediaId={cat.mediaId || null} alt={cat.name} className="w-14 h-14 rounded-full object-cover border-2 border-white" />
                 </div>
                 <span className={`text-xs font-bold ${activeCategory === cat.name ? 'text-blue-600' : 'text-gray-800'}`}>{cat.name}</span>
               </div>
@@ -236,12 +237,12 @@ const ProductsPage = () => {
       <div className="px-6 mb-4">
         <div className="flex justify-between items-end mb-4">
           <h2 className="text-lg font-bold text-gray-800">
-            {searchQuery 
-              ? 'Search Results' 
-              : offerFilter 
+            {searchQuery
+              ? 'Search Results'
+              : offerFilter
                 ? (offerFilter === 'COMBO300' ? '4 for ₹999 Shirts' : '3 for ₹500 Collection')
-                : activeCategory === 'All' 
-                  ? 'Trending Now' 
+                : activeCategory === 'All'
+                  ? 'Trending Now'
                   : activeCategory}
           </h2>
           <span className="text-xs text-gray-400 font-medium">{filteredProducts.length} items found</span>
@@ -253,8 +254,8 @@ const ProductsPage = () => {
               <span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span>
               Offer Active: {offerFilter === 'COMBO300' ? 'Any 4 for ₹999' : 'Any 3 for ₹500'}
             </span>
-            <button 
-              onClick={() => navigate('/products')} 
+            <button
+              onClick={() => navigate('/products')}
               className="text-[10px] bg-green-200/50 hover:bg-green-200 text-green-800 font-extrabold px-3 py-1 rounded-xl transition-all active:scale-95 shadow-sm"
             >
               Clear Filter
@@ -265,53 +266,56 @@ const ProductsPage = () => {
         <div className="grid grid-cols-2 gap-4">
           {filteredProducts.map((item) => {
             const isLiked = wishlist.some((p) => (
-              (item._id && p._id && p._id === item._id) || 
+              (item._id && p._id && p._id === item._id) ||
               (item.id && p.id && p.id === item.id)
             ));
             return (
               <div key={item._id || item.id} className="bg-white border border-blue-50 p-3 rounded-2xl flex flex-col gap-2 shadow-[0_4px_15px_rgba(59,130,246,0.05)] hover:shadow-lg transition-all group">
                 <div className="w-full h-40 rounded-xl bg-blue-50 relative overflow-hidden flex items-center justify-center">
-                   {/* Floating Action Column: Heart & Share Send Icon */}
-                   <div className="absolute top-2 right-2 flex flex-col gap-1.5 z-10">
-                     <button 
+                  {/* Floating Action Column: Heart & Share Send Icon */}
+                  <div className="absolute top-2 right-2 flex flex-col gap-1.5 z-10">
+                    <button
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleWishlist(item);
                       }}
                       className="w-7 h-7 rounded-xl bg-white/95 backdrop-blur-md flex items-center justify-center shadow-sm active:scale-90 transition-transform hover:scale-105"
                       title={isLiked ? "Remove from Wishlist" : "Add to Wishlist"}
-                     >
-                        <FiHeart className={`text-xs ${isLiked ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />
-                     </button>
-                     <button 
+                    >
+                      <FiHeart className={`text-xs ${isLiked ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />
+                    </button>
+                    <button
                       onClick={(e) => handleShareItem(e, item)}
                       className="w-7 h-7 rounded-xl bg-white/95 backdrop-blur-md flex items-center justify-center shadow-sm active:scale-90 transition-transform hover:scale-105"
                       title="Share Product Link"
-                     >
-                        <FiSend className="text-xs text-gray-800" />
-                     </button>
-                   </div>
-                   {Array.isArray(item.images) && item.images.length > 1 && (
-                     <div className="absolute bottom-2 left-2 bg-gray-900/75 backdrop-blur-md text-white text-[9px] font-bold px-2 py-0.5 rounded-md z-10 flex items-center gap-1">
-                       <span>📷</span>
-                       <span>{item.images.length} Photos</span>
-                     </div>
-                   )}
-                   <img 
-                    src={item.image} 
-                    alt={item.name} 
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 cursor-pointer" 
+                    >
+                      <FiSend className="text-xs text-gray-800" />
+                    </button>
+                  </div>
+                  {(Array.isArray(item.images) && item.images.length > 1 || item.video) && (
+                    <div className="absolute bottom-2 left-2 bg-gray-900/75 backdrop-blur-md text-white text-[9px] font-bold px-2 py-0.5 rounded-md z-10 flex items-center gap-1.5">
+                      {Array.isArray(item.images) && item.images.length > 1 && (
+                        <span>📷 {item.images.length}</span>
+                      )}
+                      {item.video && <span>🎥 Video</span>}
+                    </div>
+                  )}
+                  <MediaImage
+                    src={item.thumbnailUrl || item.image}
+                    mediaId={Array.isArray(item.mediaIds) ? item.mediaIds[0] : null}
+                    alt={item.name}
+                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 cursor-pointer"
                     onClick={() => navigate(`/product/${item._id || item.id}`)}
-                   />
+                  />
                 </div>
                 <div className="mt-1">
                   <h3 className="text-sm font-bold text-gray-800 truncate">{item.name}</h3>
                   <div className="flex flex-col mt-1">
                     <div className="flex items-center gap-2">
-                       <span className="text-sm font-black text-blue-600">₹{item.price}</span>
-                       {item.originalPrice && (
-                         <span className="text-[10px] text-gray-400 line-through font-bold">₹{item.originalPrice}</span>
-                       )}
+                      <span className="text-sm font-black text-blue-600">₹{item.price}</span>
+                      {item.originalPrice && (
+                        <span className="text-[10px] text-gray-400 line-through font-bold">₹{item.originalPrice}</span>
+                      )}
                     </div>
                     {item.originalPrice && (
                       <span className="text-[10px] text-green-600 font-black uppercase tracking-tighter">
@@ -343,7 +347,7 @@ const ProductsPage = () => {
                   })()}
 
                   <div className="flex justify-end mt-2">
-                    <button 
+                    <button
                       onClick={() => addToCart(item)}
                       className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/30 active:scale-95 transition-transform"
                     >

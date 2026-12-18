@@ -2,8 +2,9 @@ import React, { useContext, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ShopContext } from '../context/ShopContext';
 import { AuthContext } from '../context/AuthContext';
-import { FiChevronLeft, FiChevronRight, FiHeart, FiShoppingBag, FiSend, FiCheck } from 'react-icons/fi';
+import { FiChevronLeft, FiChevronRight, FiHeart, FiShoppingBag, FiSend, FiCheck, FiPlay } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
+import MediaImage, { normalizeMediaUrl } from '../components/MediaImage';
 
 const formatSizeLabel = (rawSize) => {
   if (!rawSize) return '';
@@ -11,7 +12,7 @@ const formatSizeLabel = (rawSize) => {
   if (trimmed.toLowerCase().includes('shirt') || trimmed.toLowerCase().includes('pant') || trimmed.toLowerCase().includes('hip')) {
     return trimmed;
   }
-  
+
   const s = trimmed.toUpperCase();
   if (s === 'S' || s === 'S-36' || s === '36') {
     return 'Shirts S 36 , pant 28 Hip size';
@@ -31,7 +32,7 @@ const formatSizeLabel = (rawSize) => {
   if (s === '3XL' || s === 'XXXL' || s === 'XXXL-46' || s === '3XL-46' || s === '46') {
     return 'Shirts 3Xl 46 , pant 38 Hip size';
   }
-  
+
   return rawSize;
 };
 
@@ -42,7 +43,7 @@ const ProductDetailPage = () => {
   const { products, addToCart, toggleWishlist, wishlist } = useContext(ShopContext);
   const [toastMessage, setToastMessage] = useState('');
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  
+
   const product = products.find((p) => (p._id === id || p.id === parseInt(id)));
 
   // Share product directly via Web Share API (native share to WhatsApp/apps) or direct WhatsApp launch
@@ -93,13 +94,38 @@ const ProductDetailPage = () => {
     });
   }, [product]);
 
-  const imagesList = React.useMemo(() => {
+  const mediaSlides = React.useMemo(() => {
     if (!product) return [];
-    if (Array.isArray(product.images) && product.images.length > 0) {
-      const valid = product.images.filter(img => Boolean(img));
-      if (valid.length > 0) return valid;
+    const slides = [];
+    const rawImages =
+      Array.isArray(product.images) && product.images.length > 0
+        ? product.images.filter((img) => Boolean(img))
+        : product.image
+          ? [product.image]
+          : [];
+
+    const mediaIds = Array.isArray(product.mediaIds) ? product.mediaIds : [];
+    rawImages.forEach((url, idx) => {
+      const mId = mediaIds[idx];
+      slides.push({
+        type: 'image',
+        url,
+        mediaId: typeof mId === 'object' ? mId?._id : mId || null,
+      });
+    });
+
+    if (product.video) {
+      slides.push({
+        type: 'video',
+        url: normalizeMediaUrl(product.video),
+        mediaId: typeof product.videoMediaId === 'object' ? product.videoMediaId?._id : product.videoMediaId || null,
+      });
     }
-    return product.image ? [product.image] : ['https://images.unsplash.com/photo-1594932224010-74f43a163102?w=500'];
+
+    if (slides.length === 0) {
+      slides.push({ type: 'image', url: '', mediaId: null });
+    }
+    return slides;
   }, [product]);
 
   const [selectedSize, setSelectedSize] = React.useState('');
@@ -131,13 +157,13 @@ const ProductDetailPage = () => {
   }
 
   const isLiked = wishlist.some((item) => (
-    (product._id && item._id && item._id === product._id) || 
+    (product._id && item._id && item._id === product._id) ||
     (product.id && item.id && item.id === product.id)
   ));
 
   const relatedItems = products.filter(
     (p) => p.category === product.category && (
-      (product._id && p._id && p._id !== product._id) || 
+      (product._id && p._id && p._id !== product._id) ||
       (product.id && p.id && p.id !== product.id)
     )
   );
@@ -154,17 +180,17 @@ const ProductDetailPage = () => {
 
       {/* Header & Floating Action Icons */}
       <div className="flex justify-between items-start px-6 pt-6 absolute top-0 left-0 w-full z-20 pointer-events-none">
-        <button 
+        <button
           onClick={() => navigate(-1)}
           className="w-11 h-11 rounded-2xl bg-white/90 backdrop-blur-md flex items-center justify-center shadow-lg border border-gray-100 pointer-events-auto active:scale-95 transition-transform"
         >
           <FiChevronLeft className="text-gray-800 text-xl" />
         </button>
-        
+
         {/* Floating Heart & Share Actions Column */}
         <div className="flex flex-col gap-3 pointer-events-auto">
           {/* Wishlist Heart Icon */}
-          <button 
+          <button
             onClick={() => toggleWishlist(product)}
             className="w-12 h-12 rounded-2xl bg-white/95 backdrop-blur-md flex items-center justify-center shadow-xl border border-gray-100 active:scale-90 transition-all hover:scale-105"
             title={isLiked ? "Remove from Wishlist" : "Add to Wishlist"}
@@ -173,7 +199,7 @@ const ProductDetailPage = () => {
           </button>
 
           {/* Direct App Share Icon */}
-          <button 
+          <button
             onClick={handleShare}
             className="w-12 h-12 rounded-2xl bg-white/95 backdrop-blur-md flex items-center justify-center shadow-xl border border-gray-100 active:scale-90 transition-all hover:scale-105"
             title="Share Product directly to WhatsApp or Apps"
@@ -183,62 +209,86 @@ const ProductDetailPage = () => {
         </div>
       </div>
 
-      {/* Flipkart-Style Multi-Image Gallery */}
+      {/* Multi-Image & Video Gallery */}
       <div className="w-full relative bg-gray-50 pt-2 pb-6">
-        {/* Main Image View Container */}
+        {/* Main Media View Container */}
         <div className="w-full h-[450px] relative overflow-hidden flex items-center justify-center bg-gradient-to-b from-blue-50/50 to-white">
-          <img 
-            src={imagesList[activeImageIndex] || product.image} 
-            alt={`${product.name} - View ${activeImageIndex + 1}`} 
-            className="w-full h-full object-cover transition-all duration-300 select-none"
-          />
+          {mediaSlides[activeImageIndex]?.type === 'video' ? (
+            <video
+              key={mediaSlides[activeImageIndex].url}
+              src={mediaSlides[activeImageIndex].url}
+              controls
+              playsInline
+              preload="metadata"
+              className="w-full h-full object-contain bg-black"
+            />
+          ) : (
+            <MediaImage
+              src={mediaSlides[activeImageIndex]?.url || product.image}
+              mediaId={mediaSlides[activeImageIndex]?.mediaId || null}
+              alt={`${product.name} - View ${activeImageIndex + 1}`}
+              eager={activeImageIndex === 0}
+              className="w-full h-full object-cover transition-all duration-300 select-none"
+            />
+          )}
 
-          {/* Navigation Arrows for Multi-Images */}
-          {imagesList.length > 1 && (
+          {/* Navigation Arrows for Multi-Media */}
+          {mediaSlides.length > 1 && (
             <>
-              <button 
-                onClick={() => setActiveImageIndex((prev) => (prev > 0 ? prev - 1 : imagesList.length - 1))}
+              <button
+                onClick={() => setActiveImageIndex((prev) => (prev > 0 ? prev - 1 : mediaSlides.length - 1))}
                 className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 backdrop-blur-md text-gray-800 flex items-center justify-center shadow-lg border border-gray-100 hover:bg-white active:scale-90 transition-all z-10"
-                title="Previous Image"
+                title="Previous Media"
               >
                 <FiChevronLeft className="text-xl" />
               </button>
 
-              <button 
-                onClick={() => setActiveImageIndex((prev) => (prev < imagesList.length - 1 ? prev + 1 : 0))}
+              <button
+                onClick={() => setActiveImageIndex((prev) => (prev < mediaSlides.length - 1 ? prev + 1 : 0))}
                 className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 backdrop-blur-md text-gray-800 flex items-center justify-center shadow-lg border border-gray-100 hover:bg-white active:scale-90 transition-all z-10"
-                title="Next Image"
+                title="Next Media"
               >
                 <FiChevronRight className="text-xl" />
               </button>
 
-              {/* Photo Counter Badge */}
+              {/* Media Counter Badge */}
               <div className="absolute bottom-4 right-4 bg-gray-900/80 backdrop-blur-md text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg border border-white/20 flex items-center gap-1">
                 <span>{activeImageIndex + 1}</span>
                 <span className="text-gray-400">/</span>
-                <span>{imagesList.length} Photos</span>
+                <span>{mediaSlides.length} {product.video ? 'Items' : 'Photos'}</span>
               </div>
             </>
           )}
         </div>
 
-        {/* Clickable Image Thumbnails Bar (Flipkart Style) */}
-        {imagesList.length > 1 && (
+        {/* Clickable Image & Video Thumbnails Bar */}
+        {mediaSlides.length > 1 && (
           <div className="flex items-center justify-center gap-3 px-4 mt-4 overflow-x-auto scrollbar-hide py-1">
-            {imagesList.map((imgUrl, idx) => {
+            {mediaSlides.map((slide, idx) => {
               const isActive = idx === activeImageIndex;
               return (
                 <button
                   key={idx}
                   onClick={() => setActiveImageIndex(idx)}
-                  onMouseEnter={() => setActiveImageIndex(idx)}
-                  className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all duration-200 flex-shrink-0 relative ${
-                    isActive 
-                      ? 'border-blue-600 ring-4 ring-blue-500/20 scale-105 shadow-md' 
-                      : 'border-gray-200 opacity-70 hover:opacity-100 hover:border-gray-300'
-                  }`}
+                  onMouseEnter={() => slide.type === 'image' && setActiveImageIndex(idx)}
+                  className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all duration-200 flex-shrink-0 relative ${isActive
+                    ? 'border-blue-600 ring-4 ring-blue-500/20 scale-105 shadow-md'
+                    : 'border-gray-200 opacity-70 hover:opacity-100 hover:border-gray-300'
+                    }`}
                 >
-                  <img src={imgUrl} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+                  {slide.type === 'video' ? (
+                    <div className="w-full h-full bg-gray-900 flex flex-col items-center justify-center text-white gap-0.5">
+                      <FiPlay className="text-base" />
+                      <span className="text-[9px] font-bold uppercase">Video</span>
+                    </div>
+                  ) : (
+                    <MediaImage
+                      src={slide.url}
+                      mediaId={slide.mediaId}
+                      alt={`Thumbnail ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
                   {isActive && (
                     <div className="absolute inset-0 bg-blue-600/10 pointer-events-none" />
                   )}
@@ -289,21 +339,19 @@ const ProductDetailPage = () => {
                   key={size}
                   disabled={isOutOfStock}
                   onClick={() => setSelectedSize(size)}
-                  className={`w-full px-6 py-3.5 rounded-full flex items-center justify-between font-medium text-sm md:text-base transition-all border ${
-                    isSelected 
-                    ? 'bg-black text-white border-black shadow-sm' 
-                    : isOutOfStock 
-                    ? 'bg-gray-50 text-gray-400 border-gray-300 cursor-not-allowed' 
-                    : 'bg-white text-gray-900 border-gray-400 hover:border-black'
-                  }`}
+                  className={`w-full px-6 py-3.5 rounded-full flex items-center justify-between font-medium text-sm md:text-base transition-all border ${isSelected
+                    ? 'bg-black text-white border-black shadow-sm'
+                    : isOutOfStock
+                      ? 'bg-gray-50 text-gray-400 border-gray-300 cursor-not-allowed'
+                      : 'bg-white text-gray-900 border-gray-400 hover:border-black'
+                    }`}
                 >
                   <span className={isOutOfStock ? 'line-through' : ''}>{label}</span>
                   {stock > 0 ? (
-                    <span className={`text-xs px-3 py-1 rounded-full font-bold transition-colors ${
-                      isSelected 
-                      ? 'bg-neutral-800 text-white' 
+                    <span className={`text-xs px-3 py-1 rounded-full font-bold transition-colors ${isSelected
+                      ? 'bg-neutral-800 text-white'
                       : 'bg-gray-100 text-gray-800'
-                    }`}>
+                      }`}>
                       {stock} Left
                     </span>
                   ) : (
@@ -323,34 +371,32 @@ const ProductDetailPage = () => {
         {/* Action Buttons */}
         <div className="flex flex-col gap-3">
           <div className="flex gap-4">
-            <button 
+            <button
               disabled={!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0)}
               onClick={() => addToCart({ ...product, selectedSize })}
-              className={`flex-1 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 active:scale-95 transition-transform border-2 ${
-                (!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0))
+              className={`flex-1 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 active:scale-95 transition-transform border-2 ${(!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0))
                 ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
                 : 'bg-white border-blue-600 text-blue-600'
-              }`}
+                }`}
             >
               <FiShoppingBag className="text-xl" />
               {(!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0)) ? 'Out of Stock' : 'Add to Cart'}
             </button>
-            
-            <button 
+
+            <button
               disabled={!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0)}
               onClick={handleBuyNow}
-              className={`flex-1 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 active:scale-95 transition-transform shadow-lg ${
-                (!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0))
+              className={`flex-1 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 active:scale-95 transition-transform shadow-lg ${(!selectedSize || (sizesInfo.find(s => s.size === selectedSize)?.stock <= 0))
                 ? 'bg-gray-200 text-gray-400 cursor-not-allowed shadow-none'
                 : 'bg-blue-600 text-white shadow-blue-500/30'
-              }`}
+                }`}
             >
               Buy Now
             </button>
           </div>
 
           {/* Direct WhatsApp Share Button */}
-          <button 
+          <button
             onClick={handleWhatsAppShare}
             className="w-full bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2.5 shadow-md shadow-emerald-500/20 active:scale-95 transition-all text-sm uppercase tracking-wider cursor-pointer mt-1"
           >
@@ -364,13 +410,18 @@ const ProductDetailPage = () => {
           <h2 className="text-lg font-bold text-gray-800 mb-6">Related Items</h2>
           <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
             {relatedItems.map((item) => (
-              <div 
-                key={item._id || item.id} 
+              <div
+                key={item._id || item.id}
                 onClick={() => navigate(`/product/${item._id || item.id}`)}
                 className="min-w-[160px] bg-white border border-blue-50 p-3 rounded-2xl flex flex-col gap-2 shadow-sm"
               >
                 <div className="w-full h-28 rounded-xl bg-blue-50 overflow-hidden">
-                  <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                  <MediaImage
+                    src={item.thumbnailUrl || item.image}
+                    mediaId={Array.isArray(item.mediaIds) ? item.mediaIds[0] : null}
+                    alt={item.name}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <h3 className="text-xs font-bold text-gray-800 truncate">{item.name}</h3>
                 <span className="text-xs font-black text-blue-600">₹{item.price}</span>
