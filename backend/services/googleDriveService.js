@@ -27,17 +27,22 @@ const REQUIRED_FOLDERS = [
 ];
 
 const folderCache = new Map();
+const folderInFlight = new Map();
+const fileUpsertQueue = new Map();
 let injectedMockDriveClient = null;
 let folderBootstrapDone = false;
 
 function setDriveClientForTesting(mockClient) {
   injectedMockDriveClient = mockClient;
   folderCache.clear();
+  folderInFlight.clear();
+  fileUpsertQueue.clear();
   folderBootstrapDone = false;
 }
 
 function clearFolderCache() {
   folderCache.clear();
+  folderInFlight.clear();
   folderBootstrapDone = false;
 }
 
@@ -86,53 +91,65 @@ async function findOrCreateFolder(folderName, parentId = null) {
   if (folderCache.has(cacheKey)) {
     return folderCache.get(cacheKey);
   }
-
-  const drive = activeDriveClient();
-  const safeName = escapeDriveQueryValue(folderName);
-  const parentClause = parentId ? ` and '${escapeDriveQueryValue(parentId)}' in parents` : '';
-  const query = `name='${safeName}' and mimeType='${FOLDER_MIME}' and trashed=false${parentClause}`;
-
-  const existingId = await withRetry(
-    async () => {
-      const res = await drive.files.list({
-        q: query,
-        fields: 'files(id, name)',
-        spaces: 'drive',
-        supportsAllDrives: true,
-        includeItemsFromAllDrives: true,
-        pageSize: 1,
-      });
-      return res?.data?.files?.[0]?.id || null;
-    },
-    { label: `findFolder(${folderName})` }
-  );
-
-  if (existingId) {
-    folderCache.set(cacheKey, existingId);
-    return existingId;
+  if (folderInFlight.has(cacheKey)) {
+    return folderInFlight.get(cacheKey);
   }
 
-  const createdId = await withRetry(
-    async () => {
-      const requestBody = {
-        name: folderName,
-        mimeType: FOLDER_MIME,
-      };
-      if (parentId) {
-        requestBody.parents = [parentId];
-      }
-      const res = await drive.files.create({
-        requestBody,
-        fields: 'id, name',
-        supportsAllDrives: true,
-      });
-      return res.data.id;
-    },
-    { label: `createFolder(${folderName})` }
-  );
+  const lookupOrCreate = (async () => {
+    const drive = activeDriveClient();
+    const safeName = escapeDriveQueryValue(folderName);
+    const parentClause = parentId ? ` and '${escapeDriveQueryValue(parentId)}' in parents` : '';
+    const query = `name='${safeName}' and mimeType='${FOLDER_MIME}' and trashed=false${parentClause}`;
 
-  folderCache.set(cacheKey, createdId);
-  return createdId;
+    const existingId = await withRetry(
+      async () => {
+        const res = await drive.files.list({
+          q: query,
+          fields: 'files(id, name)',
+          spaces: 'drive',
+          supportsAllDrives: true,
+          includeItemsFromAllDrives: true,
+          pageSize: 1,
+        });
+        return res?.data?.files?.[0]?.id || null;
+      },
+      { label: `findFolder(${folderName})` }
+    );
+
+    if (existingId) {
+      folderCache.set(cacheKey, existingId);
+      return existingId;
+    }
+
+    const createdId = await withRetry(
+      async () => {
+        const requestBody = {
+          name: folderName,
+          mimeType: FOLDER_MIME,
+        };
+        if (parentId) {
+          requestBody.parents = [parentId];
+        }
+        const res = await drive.files.create({
+          requestBody,
+          fields: 'id, name',
+          supportsAllDrives: true,
+        });
+        return res.data.id;
+      },
+      { label: `createFolder(${folderName})` }
+    );
+
+    folderCache.set(cacheKey, createdId);
+    return createdId;
+  })();
+
+  folderInFlight.set(cacheKey, lookupOrCreate);
+  try {
+    return await lookupOrCreate;
+  } finally {
+    folderInFlight.delete(cacheKey);
+  }
 }
 
 async function getRootStorageFolderId() {
@@ -144,10 +161,23 @@ async function getRootStorageFolderId() {
   return findOrCreateFolder(ROOT_FOLDER_NAME, null);
 }
 
-async function ensureFolderPath(relativeFolderPath) {
+function sanitizeReadableFolderSegment(value, maxLen = 80) {
+  return String(value || '')
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, maxLen)
+    .trim();
+}
+
+async function ensureFolderPath(relativeFolderPath, { preserveName = false } = {}) {
   const cleanSegments = String(relativeFolderPath || 'WEBSITE_MEDIA')
     .split('/')
-    .map((s) => s.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_'))
+    .map((s) =>
+      preserveName
+        ? sanitizeReadableFolderSegment(s)
+        : s.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_')
+    )
     .filter(Boolean);
 
   let currentParentId = await getRootStorageFolderId();
@@ -434,81 +464,225 @@ async function getFileStream(driveFileId, rangeHeader = null) {
  * Creates or updates a JSON file in-place inside ECOMMERCE_STORAGE/<folderPath> on Google Drive.
  * Used to mirror product details, descriptions, banners, categories, and site-asset metadata in Drive.
  */
-async function upsertJsonFile({ fileName, data, folderPath = 'DATA' }) {
-  const { folderId, normalizedPath } = await ensureFolderPath(folderPath);
+async function upsertJsonFile({ fileName, data, folderPath = 'DATA', preserveFolderName = false }) {
+  const { folderId, normalizedPath } = await ensureFolderPath(folderPath, {
+    preserveName: preserveFolderName,
+  });
+
+  const queueKey = `${folderId}::${fileName}`;
+  const prevOp = fileUpsertQueue.get(queueKey) || Promise.resolve();
+
+  const currentOp = prevOp
+    .catch(() => {})
+    .then(async () => {
+      const drive = activeDriveClient();
+      const safeName = escapeDriveQueryValue(fileName);
+      const query = `name='${safeName}' and '${escapeDriveQueryValue(folderId)}' in parents and trashed=false`;
+
+      const existingId = await withRetry(
+        async () => {
+          const res = await drive.files.list({
+            q: query,
+            fields: 'files(id, name)',
+            spaces: 'drive',
+            supportsAllDrives: true,
+            includeItemsFromAllDrives: true,
+            pageSize: 1,
+          });
+          return res?.data?.files?.[0]?.id || null;
+        },
+        { label: `findJsonFile(${fileName})` }
+      );
+
+      const jsonBuffer = Buffer.from(JSON.stringify(data, null, 2), 'utf8');
+
+      if (existingId) {
+        const updated = await withRetry(
+          async () => {
+            const res = await drive.files.update({
+              fileId: existingId,
+              requestBody: { name: fileName },
+              media: {
+                mimeType: 'application/json',
+                body: Readable.from([jsonBuffer]),
+              },
+              fields: 'id, name, size, modifiedTime',
+              supportsAllDrives: true,
+            });
+            return res.data;
+          },
+          { label: `updateJsonFile(${fileName})` }
+        );
+        return {
+          driveFileId: updated.id,
+          fileName: updated.name || fileName,
+          folder: normalizedPath,
+          fileSize: Number(updated.size) || jsonBuffer.length,
+          updated: true,
+        };
+      }
+
+      const created = await withRetry(
+        async () => {
+          const res = await drive.files.create({
+            requestBody: {
+              name: fileName,
+              parents: [folderId],
+            },
+            media: {
+              mimeType: 'application/json',
+              body: Readable.from([jsonBuffer]),
+            },
+            fields: 'id, name, size, modifiedTime',
+            supportsAllDrives: true,
+          });
+          return res.data;
+        },
+        { label: `createJsonFile(${fileName})` }
+      );
+
+      return {
+        driveFileId: created.id,
+        fileName: created.name || fileName,
+        folder: normalizedPath,
+        fileSize: Number(created.size) || jsonBuffer.length,
+        updated: false,
+      };
+    });
+
+  fileUpsertQueue.set(queueKey, currentOp);
+  try {
+    return await currentOp;
+  } finally {
+    if (fileUpsertQueue.get(queueKey) === currentOp) {
+      fileUpsertQueue.delete(queueKey);
+    }
+  }
+}
+
+/**
+ * Reads and parses a JSON file from ECOMMERCE_STORAGE/<folderPath> on Google Drive.
+ * Returns null if the folder or file does not exist.
+ */
+async function readJsonFile({ fileName, folderPath = 'DATA', preserveFolderName = false }) {
+  const drive = activeDriveClient();
+  const cleanSegments = String(folderPath || 'DATA')
+    .split('/')
+    .map((s) =>
+      preserveFolderName
+        ? sanitizeReadableFolderSegment(s)
+        : s.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_')
+    )
+    .filter(Boolean);
+
+  let currentParentId = await getRootStorageFolderId();
+  for (const segment of cleanSegments) {
+    const safeSeg = escapeDriveQueryValue(segment);
+    const parentClause = currentParentId ? ` and '${escapeDriveQueryValue(currentParentId)}' in parents` : '';
+    const folderQuery = `name='${safeSeg}' and mimeType='${FOLDER_MIME}' and trashed=false${parentClause}`;
+    const res = await drive.files.list({
+      q: folderQuery,
+      fields: 'files(id, name)',
+      spaces: 'drive',
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+      pageSize: 1,
+    });
+    const nextId = res?.data?.files?.[0]?.id;
+    if (!nextId) return null;
+    currentParentId = nextId;
+  }
+
+  const safeName = escapeDriveQueryValue(fileName);
+  const fileQuery = `name='${safeName}' and '${escapeDriveQueryValue(currentParentId)}' in parents and trashed=false`;
+  const fileRes = await drive.files.list({
+    q: fileQuery,
+    fields: 'files(id, name)',
+    spaces: 'drive',
+    supportsAllDrives: true,
+    includeItemsFromAllDrives: true,
+    pageSize: 1,
+  });
+  const fileId = fileRes?.data?.files?.[0]?.id;
+  if (!fileId) return null;
+
+  const { stream } = await getFileStream(fileId);
+  const chunks = [];
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  const raw = Buffer.concat(chunks).toString('utf8');
+  return JSON.parse(raw);
+}
+
+async function findFolderIdByPath(relativeFolderPath, { preserveName = false } = {}) {
+  const drive = activeDriveClient();
+  const cleanSegments = String(relativeFolderPath || '')
+    .split('/')
+    .map((s) =>
+      preserveName
+        ? sanitizeReadableFolderSegment(s)
+        : s.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_')
+    )
+    .filter(Boolean);
+
+  if (cleanSegments.length === 0) return null;
+
+  let currentParentId = await getRootStorageFolderId();
+  for (const segment of cleanSegments) {
+    const safeSeg = escapeDriveQueryValue(segment);
+    const parentClause = currentParentId ? ` and '${escapeDriveQueryValue(currentParentId)}' in parents` : '';
+    const folderQuery = `name='${safeSeg}' and mimeType='${FOLDER_MIME}' and trashed=false${parentClause}`;
+    const res = await drive.files.list({
+      q: folderQuery,
+      fields: 'files(id, name)',
+      spaces: 'drive',
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+      pageSize: 1,
+    });
+    const nextId = res?.data?.files?.[0]?.id;
+    if (!nextId) return null;
+    currentParentId = nextId;
+  }
+  return currentParentId;
+}
+
+/**
+ * Deletes a file by name inside ECOMMERCE_STORAGE/<folderPath> if it exists.
+ */
+async function deleteFileByName({ fileName, folderPath = 'DATA', preserveFolderName = false }) {
+  const folderId = await findFolderIdByPath(folderPath, { preserveName: preserveFolderName });
+  if (!folderId) return { deleted: false };
+
   const drive = activeDriveClient();
   const safeName = escapeDriveQueryValue(fileName);
   const query = `name='${safeName}' and '${escapeDriveQueryValue(folderId)}' in parents and trashed=false`;
+  const res = await drive.files.list({
+    q: query,
+    fields: 'files(id, name)',
+    spaces: 'drive',
+    supportsAllDrives: true,
+    includeItemsFromAllDrives: true,
+    pageSize: 5,
+  });
 
-  const existingId = await withRetry(
-    async () => {
-      const res = await drive.files.list({
-        q: query,
-        fields: 'files(id, name)',
-        spaces: 'drive',
-        supportsAllDrives: true,
-        includeItemsFromAllDrives: true,
-        pageSize: 1,
-      });
-      return res?.data?.files?.[0]?.id || null;
-    },
-    { label: `findJsonFile(${fileName})` }
-  );
-
-  const jsonBuffer = Buffer.from(JSON.stringify(data, null, 2), 'utf8');
-
-  if (existingId) {
-    const updated = await withRetry(
-      async () => {
-        const res = await drive.files.update({
-          fileId: existingId,
-          requestBody: { name: fileName },
-          media: {
-            mimeType: 'application/json',
-            body: Readable.from([jsonBuffer]),
-          },
-          fields: 'id, name, size, modifiedTime',
-          supportsAllDrives: true,
-        });
-        return res.data;
-      },
-      { label: `updateJsonFile(${fileName})` }
-    );
-    return {
-      driveFileId: updated.id,
-      fileName: updated.name || fileName,
-      folder: normalizedPath,
-      fileSize: Number(updated.size) || jsonBuffer.length,
-      updated: true,
-    };
+  const matching = res?.data?.files || [];
+  for (const f of matching) {
+    await deleteFile(f.id);
   }
+  return { deleted: matching.length > 0, count: matching.length };
+}
 
-  const created = await withRetry(
-    async () => {
-      const res = await drive.files.create({
-        requestBody: {
-          name: fileName,
-          parents: [folderId],
-        },
-        media: {
-          mimeType: 'application/json',
-          body: Readable.from([jsonBuffer]),
-        },
-        fields: 'id, name, size, modifiedTime',
-        supportsAllDrives: true,
-      });
-      return res.data;
-    },
-    { label: `createJsonFile(${fileName})` }
-  );
-
-  return {
-    driveFileId: created.id,
-    fileName: created.name || fileName,
-    folder: normalizedPath,
-    fileSize: Number(created.size) || jsonBuffer.length,
-    updated: false,
-  };
+/**
+ * Deletes a subfolder inside ECOMMERCE_STORAGE by path if it exists.
+ */
+async function deleteFolderByPath(relativeFolderPath, { preserveName = false } = {}) {
+  const folderId = await findFolderIdByPath(relativeFolderPath, { preserveName });
+  if (!folderId) return { deleted: false };
+  await deleteFile(folderId);
+  clearFolderCache();
+  return { deleted: true, folderId };
 }
 
 function getProviderStatus() {
@@ -540,6 +714,9 @@ module.exports = {
   deleteFile,
   getFileStream,
   upsertJsonFile,
+  readJsonFile,
+  deleteFileByName,
+  deleteFolderByPath,
   getProviderStatus,
   setDriveClientForTesting,
   clearFolderCache,

@@ -56,6 +56,9 @@ const CustomerOrdersFeedPage = () => {
     socket.on('new-order', () => {
       fetchPublicOrders({ silent: true });
     });
+    socket.on('public-orders-updated', () => {
+      fetchPublicOrders({ silent: true });
+    });
     return () => socket.disconnect();
   }, []);
 

@@ -1,11 +1,13 @@
 import React, { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShopContext } from '../context/ShopContext';
+import { AuthContext } from '../context/AuthContext';
 import { FiChevronLeft, FiHeart, FiShoppingBag, FiCheck } from 'react-icons/fi';
 import MediaImage from '../components/MediaImage';
 
 const WishlistPage = () => {
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useContext(AuthContext);
   const { wishlist, toggleWishlist, addToCart } = useContext(ShopContext);
   const [toastMessage, setToastMessage] = useState('');
 
@@ -36,11 +38,32 @@ const WishlistPage = () => {
             </button>
             <h1 className="text-[16px] font-semibold text-neutral-950">Wishlist</h1>
           </div>
-          {wishlist.length > 0 && (
-            <span className="text-xs text-neutral-400">{wishlist.length} saved</span>
-          )}
+          <div className="flex items-center gap-2.5">
+            {isAuthenticated && user?.username && (
+              <span className="text-[11px] font-mono text-neutral-400">@{user.username}</span>
+            )}
+            {wishlist.length > 0 && (
+              <span className="text-xs text-neutral-400 tabular-nums">{wishlist.length} saved</span>
+            )}
+          </div>
         </div>
       </header>
+
+      {!isAuthenticated && (
+        <div className="border-b border-neutral-100 bg-neutral-50/70">
+          <div className="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+            <p className="text-[12px] text-neutral-600">
+              Sign in to keep your liked items saved to your account.
+            </p>
+            <button
+              onClick={() => navigate('/login?redirect=/wishlist')}
+              className="text-[12px] font-semibold text-neutral-950 underline underline-offset-2 shrink-0"
+            >
+              Sign in
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="max-w-5xl mx-auto px-4 pt-5">
         {wishlist.length === 0 ? (

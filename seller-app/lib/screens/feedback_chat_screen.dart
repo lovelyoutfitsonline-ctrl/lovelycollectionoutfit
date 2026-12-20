@@ -93,6 +93,62 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
     }
   }
 
+  Future<void> _deleteFeedback() async {
+    try {
+      final response = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/api/feedback/${widget.feedbackId}'),
+      );
+      if (response.statusCode == 200 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Feedback deleted')),
+        );
+        Navigator.pop(context, true);
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not delete feedback'), backgroundColor: AppColors.danger),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error deleting feedback: $e'), backgroundColor: AppColors.danger),
+        );
+      }
+    }
+  }
+
+  void _confirmDelete() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete feedback', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        content: Text(
+          'Delete feedback from ${widget.customerName} permanently?',
+          style: const TextStyle(color: AppColors.inkSecondary, fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.inkSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _deleteFeedback();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final initials = widget.customerName.length >= 2
@@ -146,6 +202,14 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            onPressed: _confirmDelete,
+            icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger, size: 21),
+            tooltip: 'Delete feedback',
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: Column(
         children: [

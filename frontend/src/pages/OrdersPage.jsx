@@ -9,16 +9,19 @@ import MediaImage from '../components/MediaImage';
 
 const OrdersPage = () => {
   const navigate = useNavigate();
-  const { user } = useContext(AuthContext);
+  const { user, token, isAuthenticated, loading: authLoading } = useContext(AuthContext);
   const { orders: contextOrders, confirmDelivery, refetchOrders } = useContext(ShopContext);
-  const [orders, setOrders] = useState(contextOrders || []);
+  const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadOrders = async () => {
+    if (!token) return;
     try {
       setIsLoading(true);
-      const response = await axios.get(`${API_BASE_URL}/orders`);
-      setOrders(response.data);
+      const response = await axios.get(`${API_BASE_URL}/auth/my-orders`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setOrders(Array.isArray(response.data) ? response.data : []);
       if (refetchOrders) refetchOrders();
     } catch (error) {
       console.error('Error fetching orders:', error);
@@ -31,30 +34,15 @@ const OrdersPage = () => {
   };
 
   useEffect(() => {
-    if (!user) {
-      navigate('/login');
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      navigate('/login?redirect=/orders');
     } else {
       loadOrders();
     }
-  }, [user, navigate]);
+  }, [authLoading, isAuthenticated, token, navigate]);
 
-  const userDigits = String(user?.phone || '').replace(/\D/g, '');
-  const userOrders = orders.filter((order) => {
-    if (!user) return false;
-    const phoneDigits = String(order.customerPhone || '').replace(/\D/g, '');
-    const customerDigits = String(order.customerId || '').replace(/\D/g, '');
-
-    return (
-      order.customerPhone === user.phone ||
-      order.customerId === user.phone ||
-      (userDigits.length >= 7 &&
-        phoneDigits.length >= 7 &&
-        (userDigits.endsWith(phoneDigits) || phoneDigits.endsWith(userDigits))) ||
-      (userDigits.length >= 7 &&
-        customerDigits.length >= 7 &&
-        (userDigits.endsWith(customerDigits) || customerDigits.endsWith(userDigits)))
-    );
-  });
+  const userOrders = orders;
 
   const getStatusWidth = (status) => {
     const s = String(status || '').toUpperCase();
@@ -65,7 +53,7 @@ const OrdersPage = () => {
     return '25%';
   };
 
-  if (!user) return null;
+  if (authLoading || !isAuthenticated || !user) return null;
 
   return (
     <div className="w-full min-h-screen bg-neutral-50 pb-24">

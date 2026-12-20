@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:http/http.dart' as http;
 import 'add_product_screen.dart';
 import 'orders_screen.dart';
+import 'customer_management_screen.dart';
 import '../api_config.dart';
 import '../theme/app_theme.dart';
 
@@ -231,6 +232,16 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       actions: [
+        IconButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CustomerManagementScreen(initialTab: 0)),
+            );
+          },
+          icon: const Icon(Icons.people_outline_rounded, color: AppColors.ink, size: 22),
+          tooltip: 'Customers & Moderation',
+        ),
         IconButton(
           onPressed: () => _showNotificationsBottomSheet(context),
           icon: const Icon(Icons.notifications_none_rounded, color: AppColors.ink, size: 22),

@@ -63,7 +63,7 @@ function App() {
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/wishlist" element={<WishlistPage />} />
               <Route path="/cart" element={<CartPage />} />
-              <Route path="/profile" element={<div className="p-4 text-center mt-20 text-gray-700">Profile Coming Soon</div>} />
+              <Route path="/profile" element={<LoginPage />} />
             </Routes>
           </main>
           {showBottomNav && <BottomNavBar />}

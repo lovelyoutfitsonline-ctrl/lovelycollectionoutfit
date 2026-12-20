@@ -11,10 +11,12 @@ import {
   FiX,
   FiInfo,
   FiMessageSquare,
-  FiPackage
+  FiPackage,
+  FiUser
 } from 'react-icons/fi';
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa';
 import { ShopContext } from '../context/ShopContext';
+import { AuthContext } from '../context/AuthContext';
 import BannerSlider from '../components/BannerSlider';
 import MediaImage from '../components/MediaImage';
 
@@ -24,6 +26,7 @@ const ProductsPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const offerFilter = searchParams.get('offer');
+  const { user, isAuthenticated } = useContext(AuthContext);
   const {
     products,
     categories,
@@ -116,6 +119,19 @@ const ProductsPage = () => {
             </div>
 
             <nav className="flex flex-col gap-1.5">
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate(isAuthenticated ? '/profile' : '/login');
+                }}
+                className="w-full flex items-center gap-4 px-3.5 py-3 rounded-xl hover:bg-white/55 transition-colors text-left"
+              >
+                <FiUser className="text-[21px] text-neutral-900 shrink-0" />
+                <span className="text-[15px] font-medium text-neutral-900 truncate">
+                  {isAuthenticated && user?.username ? `@${user.username}` : 'Sign In'}
+                </span>
+              </button>
+
               <button
                 onClick={() => {
                   setMenuOpen(false);

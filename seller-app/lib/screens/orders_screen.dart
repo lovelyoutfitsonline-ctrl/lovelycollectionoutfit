@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../api_config.dart';
 import '../theme/app_theme.dart';
+import 'customer_management_screen.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -66,6 +67,101 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
     }
   }
 
+  Future<void> _toggleWebVisibility(dynamic order, bool nextVisible) async {
+    final id = order['_id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    setState(() => order['showOnPublicFeed'] = nextVisible);
+    try {
+      final res = await http.put(
+        Uri.parse('${ApiConfig.baseUrl}/api/orders/$id/visibility'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'showOnPublicFeed': nextVisible}),
+      );
+      if (res.statusCode == 200 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              nextVisible
+                  ? 'Order shown on website Customer Orders page'
+                  : 'Order hidden from website Customer Orders page',
+            ),
+          ),
+        );
+      } else if (mounted) {
+        setState(() => order['showOnPublicFeed'] = !nextVisible);
+      }
+    } catch (e) {
+      debugPrint('Error toggling visibility: $e');
+      if (mounted) setState(() => order['showOnPublicFeed'] = !nextVisible);
+    }
+  }
+
+  Future<void> _deleteOrder(String id) async {
+    try {
+      final res = await http.delete(Uri.parse('${ApiConfig.baseUrl}/api/orders/$id'));
+      if (res.statusCode == 200 && mounted) {
+        setState(() => _orders.removeWhere((o) => o['_id']?.toString() == id));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Order deleted')),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error deleting order: $e');
+    }
+  }
+
+  void _confirmDeleteOrder(String id, String orderNumber) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete order', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        content: Text(
+          'Permanently delete order #$orderNumber from the store and website?',
+          style: const TextStyle(color: AppColors.inkSecondary, fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.inkSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _deleteOrder(id);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _resolvedStatus(dynamic order) {
+    final raw = (order['orderStatus'] ?? order['status'] ?? 'Processing').toString().trim();
+    if (raw.isEmpty) return 'Processing';
+    return raw;
+  }
+
+  bool _matchesTab(dynamic order, String tabStatus) {
+    final s = _resolvedStatus(order).toLowerCase();
+    if (tabStatus == 'Processing') {
+      return s == 'processing' || s == 'pending' || s == 'confirmed';
+    }
+    if (tabStatus == 'Packed') {
+      return s == 'packed';
+    }
+    if (tabStatus == 'Shipped') {
+      return s == 'shipped' || s == 'delivered';
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -75,6 +171,17 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
         elevation: 0,
         title: const Text('Orders'),
         actions: [
+          IconButton(
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CustomerManagementScreen(initialTab: 1)),
+              );
+              _fetchOrders();
+            },
+            icon: const Icon(Icons.public_rounded, size: 20),
+            tooltip: 'Manage Web Customer Orders',
+          ),
           IconButton(
             onPressed: _fetchOrders,
             icon: const Icon(Icons.refresh_rounded, size: 21),
@@ -114,7 +221,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
       return const Center(child: CircularProgressIndicator(strokeWidth: 2));
     }
 
-    final filteredOrders = _orders.where((order) => order['status'] == status).toList();
+    final filteredOrders = _orders.where((order) => _matchesTab(order, status)).toList();
 
     if (filteredOrders.isEmpty) {
       return RefreshIndicator(
@@ -190,7 +297,12 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
   }
 
   Widget _buildOrderCard(dynamic order) {
-    final status = order['status']?.toString() ?? 'Processing';
+    final status = _resolvedStatus(order);
+    final isPending = status.toLowerCase() == 'processing' ||
+        status.toLowerCase() == 'pending' ||
+        status.toLowerCase() == 'confirmed';
+    final isPacked = status.toLowerCase() == 'packed';
+    final isShownOnWeb = order['showOnPublicFeed'] != false;
     final items = order['items'] as List<dynamic>? ?? [];
     final firstItem = items.isNotEmpty ? items[0] : null;
     final firstImage = resolveMediaUrl(firstItem?['image']?.toString());
@@ -328,12 +440,12 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
               ),
             ],
           ),
-          if (status == 'Processing' || status == 'Packed') ...[
+          if (isPending || isPacked) ...[
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () => status == 'Processing'
+                onPressed: () => isPending
                     ? _showPackedDialog(context, order['_id'])
                     : _showTrackingDialog(context, order['_id']),
                 style: ElevatedButton.styleFrom(
@@ -344,12 +456,47 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                   elevation: 0,
                 ),
                 child: Text(
-                  status == 'Processing' ? 'Mark as Packed' : 'Add Tracking & Ship',
+                  isPending ? 'Mark as Packed' : 'Add Tracking & Ship',
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                 ),
               ),
             ),
           ],
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Switch.adaptive(
+                    value: isShownOnWeb,
+                    activeTrackColor: AppColors.ink,
+                    onChanged: (val) => _toggleWebVisibility(order, val),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    isShownOnWeb ? 'Show on Web Page' : 'Hidden from Web',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: isShownOnWeb ? AppColors.ink : AppColors.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+              IconButton(
+                onPressed: () => _confirmDeleteOrder(
+                  order['_id']?.toString() ?? '',
+                  order['orderId']?.toString() ?? '',
+                ),
+                icon: const Icon(Icons.delete_outline_rounded, size: 19, color: AppColors.danger),
+                tooltip: 'Delete Order',
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
         ],
       ),
     );

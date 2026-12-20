@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 
 const orderSchema = new mongoose.Schema({
   orderId: { type: String, required: true, unique: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+  customerUsername: { type: String, default: '', trim: true },
   customerId: { type: String, required: true },
   sellerId: { type: String, default: 'platform_seller' },
   customerName: { type: String, required: true },
@@ -36,6 +38,7 @@ const orderSchema = new mongoose.Schema({
     default: 'PENDING' 
   },
   trackingLink: { type: String, default: '' },
+  showOnPublicFeed: { type: Boolean, default: true },
   orderDate: { type: Date, default: Date.now },
   deliveryEstimate: { type: Date }
 }, { timestamps: true });

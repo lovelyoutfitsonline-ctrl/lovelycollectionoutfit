@@ -4,8 +4,19 @@ const Category = require('../models/Category');
 const Media = require('../models/Media');
 const Feedback = require('../models/Feedback');
 const Order = require('../models/Order');
+const User = require('../models/User');
 const { isGoogleDriveConfigured } = require('../config/googleDrive');
 const googleDriveService = require('./googleDriveService');
+
+const CUSTOMER_ACCOUNTS_ROOT = 'customer accounts';
+
+function safeUsernameFolder(username) {
+  return String(username || 'customer')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 40) || 'customer';
+}
 
 function safeFilePart(value, maxLen = 40) {
   return String(value || 'item')
@@ -228,6 +239,7 @@ async function syncOrdersListToDrive() {
           })),
           orderStatus: o.orderStatus || o.status || 'CONFIRMED',
           paymentStatus: o.paymentStatus || 'PAID',
+          showOnPublicFeed: o.showOnPublicFeed !== false,
           orderDate: o.orderDate || o.createdAt,
         };
       }),
@@ -261,6 +273,7 @@ async function syncSingleOrderToDrive(orderDoc) {
       })),
       orderStatus: orderDoc.orderStatus || orderDoc.status || 'CONFIRMED',
       paymentStatus: orderDoc.paymentStatus || 'PAID',
+      showOnPublicFeed: orderDoc.showOnPublicFeed !== false,
       trackingLink: orderDoc.trackingLink || '',
       orderDate: orderDoc.orderDate || orderDoc.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -336,22 +349,334 @@ async function syncSingleProductFolderToDrive(productDoc) {
   });
 }
 
+function buildSafeAccountSnapshot(userDoc) {
+  return {
+    id: String(userDoc._id || ''),
+    username: userDoc.username,
+    passwordEncryption: 'AES-256-GCM (SHA-256 key)',
+    passwordSha256: userDoc.passwordHash || '',
+    passwordEncrypted: userDoc.passwordEncrypted || '',
+    name: userDoc.name || userDoc.username,
+    phone: userDoc.phone || '',
+    address: userDoc.address || '',
+    city: userDoc.city || '',
+    state: userDoc.state || '',
+    pincode: userDoc.pincode || '',
+    landmark: userDoc.landmark || '',
+    likedItemsCount: Array.isArray(userDoc.likedItems) ? userDoc.likedItems.length : 0,
+    bagItemsCount: Array.isArray(userDoc.bagItems) ? userDoc.bagItems.length : 0,
+    createdAt: userDoc.createdAt || null,
+    updatedAt: userDoc.updatedAt || new Date().toISOString(),
+    lastLoginAt: userDoc.lastLoginAt || null,
+  };
+}
+
+function buildLikedItemPayload(item) {
+  return {
+    productId: String(item.productId || item._id || item.id || ''),
+    name: item.name || '',
+    price: Number(item.price) || 0,
+    originalPrice: item.originalPrice ? Number(item.originalPrice) : null,
+    category: item.category || '',
+    image: item.image || '',
+    thumbnailUrl: item.thumbnailUrl || item.image || '',
+    likedAt: item.likedAt || new Date().toISOString(),
+  };
+}
+
+function buildBagItemPayload(item) {
+  return {
+    productId: String(item.productId || item._id || item.id || ''),
+    name: item.name || '',
+    price: Number(item.price) || 0,
+    originalPrice: item.originalPrice ? Number(item.originalPrice) : null,
+    category: item.category || '',
+    selectedSize: item.selectedSize || 'M',
+    quantity: Math.max(1, Number(item.quantity) || 1),
+    combo_group: item.combo_group || null,
+    image: item.image || '',
+    thumbnailUrl: item.thumbnailUrl || item.image || '',
+    addedAt: item.addedAt || new Date().toISOString(),
+  };
+}
+
+function buildOrderItemDetailsPayload(orderDoc) {
+  const { place, pincode } = extractPlaceAndPincode(orderDoc);
+  return {
+    id: String(orderDoc._id || ''),
+    orderId: orderDoc.orderId,
+    userId: orderDoc.userId ? String(orderDoc.userId) : null,
+    customerUsername: orderDoc.customerUsername || '',
+    customerName: orderDoc.customerName || '',
+    place,
+    pincode,
+    subtotal: Number(orderDoc.subtotal) || 0,
+    savings: Number(orderDoc.savings) || 0,
+    shipping: Number(orderDoc.shipping) || 0,
+    total: Number(orderDoc.total) || 0,
+    orderStatus: orderDoc.orderStatus || orderDoc.status || 'CONFIRMED',
+    paymentStatus: orderDoc.paymentStatus || 'PAID',
+    orderDate: orderDoc.orderDate || orderDoc.createdAt || new Date().toISOString(),
+    items: (orderDoc.items || []).map((i) => ({
+      productId: i.productId ? String(i.productId) : null,
+      name: i.name || '',
+      size: i.size || 'M',
+      quantity: Number(i.quantity) || 1,
+      price: Number(i.price) || 0,
+      image: i.image || '',
+    })),
+  };
+}
+
+function getUserRootFolder(username) {
+  return `${CUSTOMER_ACCOUNTS_ROOT}/${safeUsernameFolder(username)}`;
+}
+
+async function ensureCustomerAccountsRootFolder() {
+  if (!isGoogleDriveConfigured()) return null;
+  return googleDriveService.ensureFolderPath(CUSTOMER_ACCOUNTS_ROOT, { preserveName: true });
+}
+
+async function syncAllCustomerAccountsToDrive() {
+  if (!isGoogleDriveConfigured()) return null;
+  await ensureCustomerAccountsRootFolder();
+  const users = await User.find()
+    .select('+passwordHash +passwordEncrypted')
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const synced = [];
+  for (const u of users) {
+    const res = await syncCustomerAccountToDrive(u);
+    if (res) synced.push(res);
+  }
+  return { count: synced.length, folder: `ECOMMERCE_STORAGE/${CUSTOMER_ACCOUNTS_ROOT}` };
+}
+
+async function syncUserLikedItemsToDrive(userDoc) {
+  if (!isGoogleDriveConfigured() || !userDoc?.username) return null;
+  const userLikedFolder = `${getUserRootFolder(userDoc.username)}/liked items`;
+
+  const payload = {
+    updatedAt: new Date().toISOString(),
+    userId: String(userDoc._id || ''),
+    username: userDoc.username,
+    name: userDoc.name || userDoc.username,
+    count: (userDoc.likedItems || []).length,
+    likedItems: (userDoc.likedItems || []).map(buildLikedItemPayload),
+  };
+
+  const userFile = await googleDriveService.upsertJsonFile({
+    fileName: 'liked-items.json',
+    folderPath: userLikedFolder,
+    preserveFolderName: true,
+    data: payload,
+  });
+
+  return { userFile };
+}
+
+async function syncUserBagItemsToDrive(userDoc) {
+  if (!isGoogleDriveConfigured() || !userDoc?.username) return null;
+  const userBagFolder = `${getUserRootFolder(userDoc.username)}/bag`;
+  const bagList = (userDoc.bagItems || []).map(buildBagItemPayload);
+  const totalQuantity = bagList.reduce((sum, i) => sum + (Number(i.quantity) || 1), 0);
+  const estimatedSubtotal = bagList.reduce(
+    (sum, i) => sum + (Number(i.price) || 0) * (Number(i.quantity) || 1),
+    0
+  );
+
+  const payload = {
+    updatedAt: new Date().toISOString(),
+    userId: String(userDoc._id || ''),
+    username: userDoc.username,
+    name: userDoc.name || userDoc.username,
+    itemsCount: bagList.length,
+    totalQuantity,
+    estimatedSubtotal,
+    bagItems: bagList,
+  };
+
+  const userFile = await googleDriveService.upsertJsonFile({
+    fileName: 'bag-items.json',
+    folderPath: userBagFolder,
+    preserveFolderName: true,
+    data: payload,
+  });
+
+  return { userFile };
+}
+
+async function syncUserOrderItemsToDrive(userDoc, latestOrderDoc = null) {
+  if (!isGoogleDriveConfigured()) return null;
+
+  let resolvedUser = userDoc;
+  if (!resolvedUser && latestOrderDoc) {
+    if (latestOrderDoc.userId) {
+      resolvedUser = await User.findById(latestOrderDoc.userId).lean();
+    } else if (latestOrderDoc.customerUsername) {
+      resolvedUser = await User.findOne({
+        usernameLower: String(latestOrderDoc.customerUsername).trim().toLowerCase(),
+      }).lean();
+    } else if (latestOrderDoc.customerPhone) {
+      resolvedUser = await User.findOne({ phone: latestOrderDoc.customerPhone }).lean();
+    }
+  }
+
+  if (!resolvedUser?.username) {
+    return { synced: false, username: null };
+  }
+
+  const userOrderFolder = `${getUserRootFolder(resolvedUser.username)}/order items`;
+  const orClauses = [{ userId: resolvedUser._id }, { customerUsername: resolvedUser.username }];
+  if (resolvedUser.phone) {
+    orClauses.push({ customerPhone: resolvedUser.phone });
+  }
+  const userOrders = await Order.find({ $or: orClauses }).sort({ createdAt: -1 }).lean();
+
+  const payload = {
+    updatedAt: new Date().toISOString(),
+    userId: String(resolvedUser._id),
+    username: resolvedUser.username,
+    name: resolvedUser.name || resolvedUser.username,
+    ordersCount: userOrders.length,
+    orders: userOrders.map(buildOrderItemDetailsPayload),
+  };
+
+  const tasks = [
+    googleDriveService.upsertJsonFile({
+      fileName: 'order-items.json',
+      folderPath: userOrderFolder,
+      preserveFolderName: true,
+      data: payload,
+    }),
+  ];
+
+  if (latestOrderDoc) {
+    tasks.push(
+      googleDriveService.upsertJsonFile({
+        fileName: `order-${safeFilePart(latestOrderDoc.orderId || latestOrderDoc._id)}.json`,
+        folderPath: userOrderFolder,
+        preserveFolderName: true,
+        data: buildOrderItemDetailsPayload(latestOrderDoc),
+      })
+    );
+  }
+
+  await Promise.all(tasks);
+  return { synced: true, username: resolvedUser.username };
+}
+
+/**
+ * Creates/updates a user's single folder under ECOMMERCE_STORAGE/customer accounts/<username>/
+ * containing account.json and the 3 subfolders: liked items/, order items/, and bag/.
+ */
+async function syncCustomerAccountToDrive(userDoc) {
+  if (!isGoogleDriveConfigured() || !userDoc?.username) return null;
+
+  let fullUser = userDoc;
+  if ((!fullUser.passwordHash || !fullUser.passwordEncrypted) && fullUser._id) {
+    const reloaded = await User.findById(fullUser._id)
+      .select('+passwordHash +passwordEncrypted')
+      .lean();
+    if (reloaded) fullUser = reloaded;
+  }
+
+  const userFolder = getUserRootFolder(fullUser.username);
+  // Ensure parent "customer accounts/<username>" exists first before writing its 3 subfolders
+  await googleDriveService.ensureFolderPath(userFolder, { preserveName: true });
+
+  const [accountFile, likedResult, ordersResult, bagResult] = await Promise.all([
+    googleDriveService.upsertJsonFile({
+      fileName: 'account.json',
+      folderPath: userFolder,
+      preserveFolderName: true,
+      data: buildSafeAccountSnapshot(fullUser),
+    }),
+    syncUserLikedItemsToDrive(fullUser),
+    syncUserOrderItemsToDrive(fullUser),
+    syncUserBagItemsToDrive(fullUser),
+  ]);
+
+  return {
+    folder: `ECOMMERCE_STORAGE/${userFolder}`,
+    accountFile,
+    likedResult,
+    ordersResult,
+    bagResult,
+  };
+}
+
+async function readCustomerAccountFromDrive(username) {
+  if (!isGoogleDriveConfigured() || !username) return null;
+  const userFolder = getUserRootFolder(username);
+  try {
+    const account = await googleDriveService.readJsonFile({
+      fileName: 'account.json',
+      folderPath: userFolder,
+      preserveFolderName: true,
+    });
+    if (!account) return null;
+
+    const [likedData, bagData] = await Promise.all([
+      googleDriveService
+        .readJsonFile({
+          fileName: 'liked-items.json',
+          folderPath: `${userFolder}/liked items`,
+          preserveFolderName: true,
+        })
+        .catch(() => null),
+      googleDriveService
+        .readJsonFile({
+          fileName: 'bag-items.json',
+          folderPath: `${userFolder}/bag`,
+          preserveFolderName: true,
+        })
+        .catch(() => null),
+    ]);
+
+    return {
+      ...account,
+      likedItems: Array.isArray(likedData?.likedItems) ? likedData.likedItems : [],
+      bagItems: Array.isArray(bagData?.bagItems) ? bagData.bagItems : [],
+    };
+  } catch (err) {
+    console.warn('[DRIVE ACCOUNT READ] Warning:', err.message);
+    return null;
+  }
+}
+
 async function syncAllDataToDrive() {
   if (!isGoogleDriveConfigured()) {
     return { synced: false, reason: 'Google Drive is not configured.' };
   }
-  const [products, banners, categories, siteAssets, feedback, orders] = await Promise.all([
-    syncProductsToDrive(),
-    syncBannersToDrive(),
-    syncCategoriesToDrive(),
-    syncSiteAssetsToDrive(),
-    syncFeedbackListToDrive(),
-    syncOrdersListToDrive(),
-  ]);
+  const [products, banners, categories, siteAssets, feedback, orders, customerAccounts] =
+    await Promise.all([
+      syncProductsToDrive(),
+      syncBannersToDrive(),
+      syncCategoriesToDrive(),
+      syncSiteAssetsToDrive(),
+      syncFeedbackListToDrive(),
+      syncOrdersListToDrive(),
+      syncAllCustomerAccountsToDrive(),
+    ]);
   return {
     synced: true,
-    folders: ['ECOMMERCE_STORAGE/DATA', 'ECOMMERCE_STORAGE/CUSTOMER_FEEDBACK', 'ECOMMERCE_STORAGE/CUSTOMER_ORDERS'],
-    files: { products, banners, categories, siteAssets, feedback, orders },
+    folders: [
+      'ECOMMERCE_STORAGE/DATA',
+      'ECOMMERCE_STORAGE/CUSTOMER_FEEDBACK',
+      'ECOMMERCE_STORAGE/CUSTOMER_ORDERS',
+      'ECOMMERCE_STORAGE/customer accounts',
+    ],
+    files: {
+      products,
+      banners,
+      categories,
+      siteAssets,
+      feedback,
+      orders,
+      customerAccounts,
+    },
   };
 }
 
@@ -372,7 +697,9 @@ function triggerDriveSync(scope = 'all') {
               ? syncFeedbackListToDrive
               : scope === 'orders'
                 ? syncOrdersListToDrive
-                : syncAllDataToDrive;
+                : scope === 'accounts'
+                  ? syncAllCustomerAccountsToDrive
+                  : syncAllDataToDrive;
 
   Promise.resolve()
     .then(() => task())
@@ -411,9 +738,118 @@ function triggerFeedbackDriveSync(feedbackDoc) {
 function triggerOrderDriveSync(orderDoc) {
   if (!isGoogleDriveConfigured() || process.env.NODE_ENV === 'test') return;
   Promise.resolve()
-    .then(() => Promise.all([syncSingleOrderToDrive(orderDoc), syncOrdersListToDrive()]))
+    .then(() =>
+      Promise.all([
+        syncSingleOrderToDrive(orderDoc),
+        syncOrdersListToDrive(),
+        syncUserOrderItemsToDrive(null, orderDoc),
+      ])
+    )
     .catch((err) => {
       console.warn('[DRIVE ORDER SYNC] Warning:', err.message);
+    });
+}
+
+function triggerCustomerAccountDriveSync(userDoc) {
+  if (!isGoogleDriveConfigured() || process.env.NODE_ENV === 'test') return;
+  Promise.resolve()
+    .then(() => syncCustomerAccountToDrive(userDoc))
+    .catch((err) => {
+      console.warn('[DRIVE ACCOUNT SYNC] Warning:', err.message);
+    });
+}
+
+function triggerUserLikedItemsDriveSync(userDoc) {
+  if (!isGoogleDriveConfigured() || process.env.NODE_ENV === 'test') return;
+  Promise.resolve()
+    .then(() => syncUserLikedItemsToDrive(userDoc))
+    .catch((err) => {
+      console.warn('[DRIVE LIKED ITEMS SYNC] Warning:', err.message);
+    });
+}
+
+function triggerUserBagItemsDriveSync(userDoc) {
+  if (!isGoogleDriveConfigured() || process.env.NODE_ENV === 'test') return;
+  Promise.resolve()
+    .then(() => syncUserBagItemsToDrive(userDoc))
+    .catch((err) => {
+      console.warn('[DRIVE BAG ITEMS SYNC] Warning:', err.message);
+    });
+}
+
+function triggerFeedbackDeleteDriveSync(feedbackDoc) {
+  if (!isGoogleDriveConfigured() || process.env.NODE_ENV === 'test') return;
+  Promise.resolve()
+    .then(async () => {
+      const tasks = [syncFeedbackListToDrive()];
+      if (feedbackDoc) {
+        const shortId = String(feedbackDoc._id || '').slice(-6);
+        if (shortId) {
+          const fileName = `feedback-${safeFilePart(feedbackDoc.customerName)}-${shortId}.json`;
+          tasks.push(
+            googleDriveService.deleteFileByName({
+              fileName,
+              folderPath: 'CUSTOMER_FEEDBACK',
+            })
+          );
+        }
+      }
+      await Promise.all(tasks);
+    })
+    .catch((err) => {
+      console.warn('[DRIVE FEEDBACK DELETE SYNC] Warning:', err.message);
+    });
+}
+
+function triggerOrderDeleteDriveSync(orderDoc) {
+  if (!isGoogleDriveConfigured() || process.env.NODE_ENV === 'test') return;
+  Promise.resolve()
+    .then(async () => {
+      const tasks = [syncOrdersListToDrive()];
+      if (orderDoc) {
+        const orderFileName = `order-${safeFilePart(orderDoc.orderId || orderDoc._id)}-${safeFilePart(orderDoc.customerName)}.json`;
+        tasks.push(
+          googleDriveService.deleteFileByName({
+            fileName: orderFileName,
+            folderPath: 'CUSTOMER_ORDERS',
+          })
+        );
+        if (orderDoc.customerUsername) {
+          const userOrderFolder = `${getUserRootFolder(orderDoc.customerUsername)}/order items`;
+          tasks.push(
+            googleDriveService.deleteFileByName({
+              fileName: `order-${safeFilePart(orderDoc.orderId || orderDoc._id)}.json`,
+              folderPath: userOrderFolder,
+              preserveFolderName: true,
+            })
+          );
+          const owner = await User.findOne({
+            usernameLower: String(orderDoc.customerUsername).trim().toLowerCase(),
+          }).lean();
+          if (owner) {
+            tasks.push(syncUserOrderItemsToDrive(owner));
+          }
+        }
+      }
+      await Promise.all(tasks);
+    })
+    .catch((err) => {
+      console.warn('[DRIVE ORDER DELETE SYNC] Warning:', err.message);
+    });
+}
+
+function triggerCustomerAccountDeleteDriveSync(userDoc) {
+  if (!isGoogleDriveConfigured() || process.env.NODE_ENV === 'test') return;
+  Promise.resolve()
+    .then(async () => {
+      if (userDoc?.username) {
+        await googleDriveService.deleteFolderByPath(getUserRootFolder(userDoc.username), {
+          preserveName: true,
+        });
+      }
+    })
+    .catch((err) => {
+      console.warn('[DRIVE ACCOUNT DELETE SYNC] Warning:', err.message);
     });
 }
 
@@ -427,6 +863,13 @@ module.exports = {
   syncSingleFeedbackToDrive,
   syncOrdersListToDrive,
   syncSingleOrderToDrive,
+  ensureCustomerAccountsRootFolder,
+  syncAllCustomerAccountsToDrive,
+  syncCustomerAccountToDrive,
+  readCustomerAccountFromDrive,
+  syncUserLikedItemsToDrive,
+  syncUserBagItemsToDrive,
+  syncUserOrderItemsToDrive,
   syncAllDataToDrive,
   ensureCategoryFoldersInDrive,
   syncSingleProductFolderToDrive,
@@ -434,5 +877,11 @@ module.exports = {
   triggerProductDriveSync,
   triggerCategoryDriveSync,
   triggerFeedbackDriveSync,
+  triggerFeedbackDeleteDriveSync,
   triggerOrderDriveSync,
+  triggerOrderDeleteDriveSync,
+  triggerCustomerAccountDriveSync,
+  triggerCustomerAccountDeleteDriveSync,
+  triggerUserLikedItemsDriveSync,
+  triggerUserBagItemsDriveSync,
 };

@@ -6,7 +6,11 @@ const Order = require('../models/Order');
 const Product = require('../models/Product');
 const SellerWallet = require('../models/SellerWallet');
 const Category = require('../models/Category');
-const { triggerOrderDriveSync } = require('../services/driveDataSyncService');
+const User = require('../models/User');
+const {
+  triggerOrderDriveSync,
+  triggerUserBagItemsDriveSync,
+} = require('../services/driveDataSyncService');
 
 // Initialize Razorpay instance helper
 const getRazorpayInstance = () => {
@@ -173,7 +177,11 @@ exports.createPaymentOrder = async (req, res) => {
     if (req.body.cart && Array.isArray(req.body.cart) && req.body.cart.length > 0) {
       // 1. Calculate trusted order totals independently from database product prices
       isCartFlow = true;
-      customerDetails = req.body.customerDetails || {};
+      customerDetails = { ...(req.body.customerDetails || {}) };
+      if (req.customer) {
+        customerDetails.userId = String(req.customer._id);
+        customerDetails.username = req.customer.username;
+      }
 
       const totals = await calculateServerCartTotals(req.body.cart, req.body.shipping);
       grandTotal = totals.grandTotal;
@@ -359,9 +367,18 @@ exports.verifyPayment = async (req, res) => {
       // Fulfill confirmed Order
       if (payment.rawPayload && payment.rawPayload.cart) {
         const { cart, customerDetails, subtotal, savings, shipping } = payment.rawPayload;
+        const resolvedUserId =
+          (customerDetails.userId && mongoose.Types.ObjectId.isValid(customerDetails.userId)
+            ? customerDetails.userId
+            : null) ||
+          (req.customer ? req.customer._id : null);
+        const resolvedUsername =
+          customerDetails.username || (req.customer ? req.customer.username : '');
 
         const order = new Order({
           orderId: `ORD-${Date.now()}`,
+          userId: resolvedUserId,
+          customerUsername: resolvedUsername,
           customerId: payment.customerId,
           sellerId: 'platform_seller',
           customerName: customerDetails.name || 'Valued Customer',
@@ -395,6 +412,15 @@ exports.verifyPayment = async (req, res) => {
         await order.save();
         triggerOrderDriveSync(order);
 
+        if (order.userId) {
+          const buyer = await User.findById(order.userId);
+          if (buyer) {
+            buyer.bagItems = [];
+            await buyer.save();
+            triggerUserBagItemsDriveSync(buyer);
+          }
+        }
+
         // Safely deplete stock in database
         for (const item of order.items) {
           if (item.productId && mongoose.Types.ObjectId.isValid(item.productId)) {
@@ -413,11 +439,15 @@ exports.verifyPayment = async (req, res) => {
         // Notify clients via Socket.IO if available
         const io = req.app.get('io');
         if (io) {
-          io.to(order.customerId).emit('order-confirmed', {
+          const confirmPayload = {
             orderId: order.orderId,
             total: order.total,
             message: 'Your payment was successful and your order is confirmed!'
-          });
+          };
+          io.to(order.customerId).emit('order-confirmed', confirmPayload);
+          if (order.userId) {
+            io.to(String(order.userId)).emit('order-confirmed', confirmPayload);
+          }
           io.emit('new-order', order);
         }
       }
@@ -490,8 +520,16 @@ exports.handleWebhook = async (req, res) => {
 
       const existingOrder = await Order.findOne({ paymentId: gatewayOrderId });
       if (!existingOrder) {
+        const resolvedUserId =
+          customerDetails?.userId && mongoose.Types.ObjectId.isValid(customerDetails.userId)
+            ? customerDetails.userId
+            : null;
+        const resolvedUsername = customerDetails?.username || '';
+
         const order = new Order({
           orderId: `ORD-${Date.now()}`,
+          userId: resolvedUserId,
+          customerUsername: resolvedUsername,
           customerId: payment.customerId,
           sellerId: 'platform_seller',
           customerName: customerDetails.name,
@@ -525,13 +563,26 @@ exports.handleWebhook = async (req, res) => {
         await order.save();
         triggerOrderDriveSync(order);
 
+        if (order.userId) {
+          const buyer = await User.findById(order.userId);
+          if (buyer) {
+            buyer.bagItems = [];
+            await buyer.save();
+            triggerUserBagItemsDriveSync(buyer);
+          }
+        }
+
         const io = req.app.get('io');
         if (io) {
-          io.to(order.customerId).emit('order-confirmed', {
+          const confirmPayload = {
             orderId: order.orderId,
             total: order.total,
             message: 'Your payment was successful and your order is confirmed!'
-          });
+          };
+          io.to(order.customerId).emit('order-confirmed', confirmPayload);
+          if (order.userId) {
+            io.to(String(order.userId)).emit('order-confirmed', confirmPayload);
+          }
           io.emit('new-order', order);
         }
       }

@@ -11,7 +11,7 @@ import MediaImage from '../components/MediaImage';
 const CheckoutPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, login } = useContext(AuthContext);
+  const { user, token, isAuthenticated, loading: authLoading, updateProfile } = useContext(AuthContext);
   const { cart, calculateCartTotals, clearCart, refetchOrders } = useContext(ShopContext);
   const { total: itemTotal, savings, comboDetails, shipping } = calculateCartTotals(cart);
   const totalAmount = itemTotal + shipping;
@@ -36,11 +36,15 @@ const CheckoutPage = () => {
 
   // Listen for real-time order confirmation from Socket.IO room
   useEffect(() => {
-    if (user?.phone) {
+    if (user?._id || user?.phone) {
       const socket = io(BACKEND_URL);
 
-      socket.emit('join-room', user.phone);
-      console.log(`[SOCKET] Joined room: ${user.phone}`);
+      if (user?._id) {
+        socket.emit('join-room', String(user._id));
+      }
+      if (user?.phone) {
+        socket.emit('join-room', user.phone);
+      }
 
       socket.on('order-confirmed', (data) => {
         console.log('[SOCKET] Received order confirmation:', data);
@@ -54,15 +58,16 @@ const CheckoutPage = () => {
         socket.disconnect();
       };
     }
-  }, [user?.phone, navigate, clearCart, refetchOrders]);
+  }, [user?._id, user?.phone, navigate, clearCart, refetchOrders]);
 
   useEffect(() => {
-    if (!user) {
+    if (authLoading) return;
+    if (!isAuthenticated) {
       navigate('/login?redirect=/checkout');
     } else if (cart.length === 0 && !isVerifying) {
       navigate('/cart');
     }
-  }, [user, cart.length, isVerifying, navigate]);
+  }, [authLoading, isAuthenticated, cart.length, isVerifying, navigate]);
 
   const [step, setStep] = useState(1); // 1: Address, 2: Order Summary, 3: Payment
   const [formData, setFormData] = useState({
@@ -75,20 +80,43 @@ const CheckoutPage = () => {
     landmark: user?.landmark || '',
   });
 
+  useEffect(() => {
+    if (user) {
+      setFormData((prev) => ({
+        name: prev.name || user.name || '',
+        phone: prev.phone || user.phone || '',
+        address: prev.address || user.address || '',
+        city: prev.city || user.city || '',
+        state: prev.state || user.state || '',
+        pincode: prev.pincode || user.pincode || '',
+        landmark: prev.landmark || user.landmark || '',
+      }));
+    }
+  }, [user]);
+
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const triggerPaymentFlow = async () => {
-    login(formData);
+    updateProfile(formData);
     setIsProcessing(true);
     setErrorMessage('');
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/create-order`, {
-        cart,
-        customerDetails: formData,
-      });
+      const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+      const response = await axios.post(
+        `${API_BASE_URL}/create-order`,
+        {
+          cart,
+          customerDetails: {
+            ...formData,
+            userId: user?._id || '',
+            username: user?.username || '',
+          },
+        },
+        { headers: authHeaders }
+      );
 
       const orderData = response.data;
       setIsProcessing(false);
@@ -109,11 +137,15 @@ const CheckoutPage = () => {
           setIsVerifying(true);
 
           try {
-            const verifyRes = await axios.post(`${API_BASE_URL}/verify-payment`, {
-              razorpay_order_id: payResponse.razorpay_order_id,
-              razorpay_payment_id: payResponse.razorpay_payment_id,
-              razorpay_signature: payResponse.razorpay_signature,
-            });
+            const verifyRes = await axios.post(
+              `${API_BASE_URL}/verify-payment`,
+              {
+                razorpay_order_id: payResponse.razorpay_order_id,
+                razorpay_payment_id: payResponse.razorpay_payment_id,
+                razorpay_signature: payResponse.razorpay_signature,
+              },
+              { headers: authHeaders }
+            );
 
             if (verifyRes.data && verifyRes.data.success) {
               console.log('[VERIFICATION SUCCESS]', verifyRes.data);
@@ -198,7 +230,7 @@ const CheckoutPage = () => {
     triggerPaymentFlow();
   };
 
-  if (!user || (cart.length === 0 && !isVerifying)) {
+  if (authLoading || !isAuthenticated || (cart.length === 0 && !isVerifying)) {
     return null;
   }
 
@@ -358,7 +390,12 @@ const CheckoutPage = () => {
 
               <button
                 onClick={() => {
-                  login(formData);
+                  if (!formData.name.trim() || !formData.phone.trim() || !formData.address.trim() || !formData.pincode.trim()) {
+                    setErrorMessage('Please enter your name, phone number, street address, and pincode.');
+                    return;
+                  }
+                  setErrorMessage('');
+                  updateProfile(formData);
                   setStep(2);
                 }}
                 className="w-full bg-neutral-900 hover:bg-neutral-800 text-white font-medium py-3 rounded-lg text-sm transition-colors mt-1"

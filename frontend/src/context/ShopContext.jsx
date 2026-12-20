@@ -1,27 +1,157 @@
-import React, { createContext, useState, useEffect } from 'react';
+import React, { createContext, useState, useEffect, useContext, useCallback } from 'react';
 import { calculateCartTotals } from '../utils/cartUtils';
 import axios from 'axios';
 import { io } from 'socket.io-client';
 import { BACKEND_URL, API_BASE_URL } from '../config';
+import { AuthContext } from './AuthContext';
 
 export const ShopContext = createContext();
 
 const API_URL = `${API_BASE_URL}/products`;
+const GUEST_WISHLIST_KEY = 'lovely_guest_wishlist';
+const GUEST_BAG_KEY = 'lovely_guest_bag';
+
+function readGuestWishlist() {
+  try {
+    const raw = localStorage.getItem(GUEST_WISHLIST_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function readGuestBag() {
+  try {
+    const raw = localStorage.getItem(GUEST_BAG_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 export const ShopProvider = ({ children }) => {
+  const { user, token, isAuthenticated, updateUserLikedItems, updateUserBagItems } =
+    useContext(AuthContext);
   const [products, setProducts] = useState([]);
-  const [cart, setCart] = useState([]);
-  const [wishlist, setWishlist] = useState([]);
+  const [cart, setCart] = useState(() => readGuestBag());
+  const [wishlist, setWishlist] = useState(() => readGuestWishlist());
   const [orders, setOrders] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const fixLocalhostUrl = (url) => {
+  const fixLocalhostUrl = useCallback((url) => {
     if (!url) return url;
     return url.replace(/http:\/\/localhost:5000|http:\/\/127\.0\.0\.1:5000/g, BACKEND_URL);
-  };
+  }, []);
+
+  const normalizeWishlistArray = useCallback(
+    (items) => {
+      if (!Array.isArray(items)) return [];
+      return items.map((item) => ({
+        ...item,
+        _id: item._id || item.productId || item.id,
+        id: item.id || item._id || item.productId,
+        productId: item.productId || item._id || item.id,
+        image: fixLocalhostUrl(item.image || item.thumbnailUrl),
+        thumbnailUrl: fixLocalhostUrl(item.thumbnailUrl || item.image),
+      }));
+    },
+    [fixLocalhostUrl]
+  );
+
+  const normalizeBagArray = useCallback(
+    (items) => {
+      if (!Array.isArray(items)) return [];
+      return items.map((item) => ({
+        ...item,
+        _id: item._id || item.productId || item.id,
+        id: item.id || item._id || item.productId,
+        productId: item.productId || item._id || item.id,
+        selectedSize: item.selectedSize || 'M',
+        quantity: Math.max(1, Number(item.quantity) || 1),
+        image: fixLocalhostUrl(item.image || item.thumbnailUrl),
+        thumbnailUrl: fixLocalhostUrl(item.thumbnailUrl || item.image),
+      }));
+    },
+    [fixLocalhostUrl]
+  );
+
+  // Sync wishlist & bag with authenticated user account & listen for instant Socket.IO updates
+  useEffect(() => {
+    if (!isAuthenticated || !token || !user?._id) {
+      setWishlist(normalizeWishlistArray(readGuestWishlist()));
+      setCart(normalizeBagArray(readGuestBag()));
+      return undefined;
+    }
+
+    if (Array.isArray(user.likedItems)) {
+      setWishlist(normalizeWishlistArray(user.likedItems));
+    }
+    if (Array.isArray(user.bagItems)) {
+      setCart(normalizeBagArray(user.bagItems));
+    }
+
+    let active = true;
+    const headers = { Authorization: `Bearer ${token}` };
+
+    axios
+      .get(`${API_BASE_URL}/auth/liked-items`, { headers })
+      .then((res) => {
+        if (!active) return;
+        if (Array.isArray(res.data?.likedItems)) {
+          setWishlist(normalizeWishlistArray(res.data.likedItems));
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading account liked items:', err);
+      });
+
+    axios
+      .get(`${API_BASE_URL}/auth/bag`, { headers })
+      .then((res) => {
+        if (!active) return;
+        if (Array.isArray(res.data?.bagItems)) {
+          setCart(normalizeBagArray(res.data.bagItems));
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading account bag items:', err);
+      });
+
+    const socket = io(BACKEND_URL);
+    socket.emit('join-room', String(user._id));
+    socket.on('liked-items-updated', (payload) => {
+      if (Array.isArray(payload?.likedItems)) {
+        const normalized = normalizeWishlistArray(payload.likedItems);
+        setWishlist(normalized);
+        updateUserLikedItems(normalized);
+      }
+    });
+    socket.on('bag-updated', (payload) => {
+      if (Array.isArray(payload?.bagItems)) {
+        const normalized = normalizeBagArray(payload.bagItems);
+        setCart(normalized);
+        updateUserBagItems(normalized);
+      }
+    });
+
+    return () => {
+      active = false;
+      socket.disconnect();
+    };
+  }, [
+    isAuthenticated,
+    token,
+    user?._id,
+    normalizeWishlistArray,
+    normalizeBagArray,
+    updateUserLikedItems,
+    updateUserBagItems,
+  ]);
 
   // Fetch categories from MongoDB
   useEffect(() => {
@@ -133,56 +263,139 @@ export const ShopProvider = ({ children }) => {
     }
   };
 
+  const persistBagChanges = useCallback(
+    (nextCart) => {
+      if (!isAuthenticated || !token) {
+        localStorage.setItem(GUEST_BAG_KEY, JSON.stringify(nextCart));
+        return;
+      }
+      updateUserBagItems(nextCart);
+      axios
+        .put(
+          `${API_BASE_URL}/auth/bag`,
+          { bagItems: nextCart },
+          { headers: { Authorization: `Bearer ${token}` } }
+        )
+        .catch((err) => {
+          console.error('Error syncing bag to account:', err);
+        });
+    },
+    [isAuthenticated, token, updateUserBagItems]
+  );
+
   const addToCart = (product) => {
     setCart((prevCart) => {
+      const targetId = String(product._id || product.id || product.productId || '');
       const sizeToMatch = product.selectedSize || 'M';
-      const existingItem = prevCart.find((item) => 
-        (item.id === product.id || item._id === product._id) && (item.selectedSize === sizeToMatch)
-      );
-      if (existingItem) {
-        return prevCart.map((item) =>
-          ((item.id === product.id || item._id === product._id) && (item.selectedSize === sizeToMatch)) 
-            ? { ...item, quantity: item.quantity + 1 } 
-            : item
-        );
-      }
-      return [...prevCart, { ...product, selectedSize: sizeToMatch, quantity: 1 }];
+      const matchItem = (item) =>
+        String(item._id || item.id || item.productId || '') === targetId &&
+        (item.selectedSize || 'M') === sizeToMatch;
+
+      const existingItem = prevCart.find(matchItem);
+      const nextCart = existingItem
+        ? prevCart.map((item) =>
+            matchItem(item) ? { ...item, quantity: (Number(item.quantity) || 1) + 1 } : item
+          )
+        : [
+            ...prevCart,
+            {
+              ...product,
+              _id: targetId,
+              id: targetId,
+              productId: targetId,
+              selectedSize: sizeToMatch,
+              quantity: 1,
+            },
+          ];
+
+      persistBagChanges(nextCart);
+      return nextCart;
     });
   };
 
   const removeFromCart = (productId, selectedSize) => {
+    const targetId = String(productId || '');
     const sizeToMatch = selectedSize || 'M';
-    setCart((prevCart) => prevCart.filter((item) => 
-      !((item.id === productId || item._id === productId) && (item.selectedSize === sizeToMatch))
-    ));
+    setCart((prevCart) => {
+      const nextCart = prevCart.filter(
+        (item) =>
+          !(
+            String(item._id || item.id || item.productId || '') === targetId &&
+            (item.selectedSize || 'M') === sizeToMatch
+          )
+      );
+      persistBagChanges(nextCart);
+      return nextCart;
+    });
   };
 
   const updateQuantity = (productId, selectedSize, quantity) => {
     if (quantity < 1) return;
+    const targetId = String(productId || '');
     const sizeToMatch = selectedSize || 'M';
-    setCart((prevCart) =>
-      prevCart.map((item) =>
-        ((item.id === productId || item._id === productId) && (item.selectedSize === sizeToMatch)) 
-          ? { ...item, quantity } 
+    setCart((prevCart) => {
+      const nextCart = prevCart.map((item) =>
+        String(item._id || item.id || item.productId || '') === targetId &&
+        (item.selectedSize || 'M') === sizeToMatch
+          ? { ...item, quantity }
           : item
-      )
-    );
+      );
+      persistBagChanges(nextCart);
+      return nextCart;
+    });
   };
 
-  const toggleWishlist = (product) => {
+  const clearCart = useCallback(() => {
+    setCart([]);
+    persistBagChanges([]);
+  }, [persistBagChanges]);
+
+  const toggleWishlist = async (product) => {
+    const targetId = String(product?._id || product?.id || product?.productId || '');
+    if (!targetId) return;
+
+    const matchItem = (item) =>
+      String(item?._id || item?.id || item?.productId || '') === targetId;
+
+    const normalizedProduct = {
+      ...product,
+      _id: targetId,
+      id: targetId,
+      productId: targetId,
+      image: fixLocalhostUrl(product.image || product.thumbnailUrl),
+      thumbnailUrl: fixLocalhostUrl(product.thumbnailUrl || product.image),
+    };
+
+    // Optimistic UI update (0ms latency)
+    let optimisticNext = [];
     setWishlist((prevWishlist) => {
-      const isLiked = prevWishlist.some((item) => (
-        (product._id && item._id && item._id === product._id) || 
-        (product.id && item.id && item.id === product.id)
-      ));
-      if (isLiked) {
-        return prevWishlist.filter((item) => (
-          (product._id && item._id && item._id !== product._id) || 
-          (product.id && item.id && item.id !== product.id)
-        ));
+      const isLiked = prevWishlist.some(matchItem);
+      optimisticNext = isLiked
+        ? prevWishlist.filter((item) => !matchItem(item))
+        : [normalizedProduct, ...prevWishlist];
+      if (!isAuthenticated || !token) {
+        localStorage.setItem(GUEST_WISHLIST_KEY, JSON.stringify(optimisticNext));
       }
-      return [...prevWishlist, product];
+      return optimisticNext;
     });
+
+    // If signed in, persist to MongoDB + update Google Drive (customer accounts/liked items) instantly
+    if (isAuthenticated && token) {
+      try {
+        const res = await axios.post(
+          `${API_BASE_URL}/auth/liked-items/toggle`,
+          { product: normalizedProduct },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (Array.isArray(res.data?.likedItems)) {
+          const syncedList = normalizeWishlistArray(res.data.likedItems);
+          setWishlist(syncedList);
+          updateUserLikedItems(syncedList);
+        }
+      } catch (err) {
+        console.error('Error syncing liked item to account:', err);
+      }
+    }
   };
 
   const placeOrder = async (customerDetails) => {
@@ -202,8 +415,11 @@ export const ShopProvider = ({ children }) => {
 
     const orderData = {
       orderId: `ORD-${Date.now()}`,
-      customerName: customerDetails?.name || 'Guest Customer',
-      customerPhone: customerDetails?.phone || '0000000000',
+      userId: user?._id || undefined,
+      customerUsername: user?.username || '',
+      customerId: customerDetails?.phone || user?.phone || user?._id || 'guest',
+      customerName: customerDetails?.name || user?.name || 'Guest Customer',
+      customerPhone: customerDetails?.phone || user?.phone || '0000000000',
       customerAddress: [
         customerDetails?.address,
         customerDetails?.city,
@@ -224,7 +440,8 @@ export const ShopProvider = ({ children }) => {
     };
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/orders`, orderData);
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const response = await axios.post(`${API_BASE_URL}/orders`, orderData, { headers });
       const fixedOrder = {
         ...response.data,
         items: response.data.items.map(item => ({ ...item, image: fixLocalhostUrl(item.image) }))
@@ -300,7 +517,7 @@ export const ShopProvider = ({ children }) => {
         calculateCartTotals,
         refetchProducts: fetchProducts,
         refetchOrders: fetchOrders,
-        clearCart: () => setCart([])
+        clearCart
       }}
     >
       {children}

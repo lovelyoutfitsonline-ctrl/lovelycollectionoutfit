@@ -1,7 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const Feedback = require('../models/Feedback');
-const { triggerFeedbackDriveSync } = require('../services/driveDataSyncService');
+const {
+  triggerFeedbackDriveSync,
+  triggerFeedbackDeleteDriveSync,
+} = require('../services/driveDataSyncService');
 
 // Get all feedback
 router.get('/', async (req, res) => {
@@ -46,6 +49,22 @@ router.put('/:id/reply', async (req, res) => {
     res.json(updatedFeedback);
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+});
+
+// Delete feedback (from seller moderation)
+router.delete('/:id', async (req, res) => {
+  try {
+    const deleted = await Feedback.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ message: 'Feedback not found' });
+
+    triggerFeedbackDeleteDriveSync(deleted);
+    const io = req.app.get('io');
+    if (io) io.emit('feedback-updated', { deletedId: String(deleted._id) });
+
+    res.json({ deleted: true, id: String(deleted._id) });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 });
 

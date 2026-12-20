@@ -7,7 +7,7 @@ import MediaImage from '../components/MediaImage';
 
 const CartPage = () => {
   const navigate = useNavigate();
-  const { user } = useContext(AuthContext);
+  const { isAuthenticated } = useContext(AuthContext);
   const { cart, updateQuantity, removeFromCart, calculateCartTotals } = useContext(ShopContext);
   const { total, savings, comboDetails, shipping } = calculateCartTotals(cart);
 
@@ -175,7 +175,7 @@ const CartPage = () => {
 
             <button
               onClick={() => {
-                if (!user) {
+                if (!isAuthenticated) {
                   navigate('/login?redirect=/checkout');
                 } else {
                   navigate('/checkout');

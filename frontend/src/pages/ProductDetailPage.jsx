@@ -51,7 +51,7 @@ const formatSizeLabel = (rawSize) => {
 const ProductDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useContext(AuthContext);
+  const { isAuthenticated } = useContext(AuthContext);
   const { products, addToCart, toggleWishlist, wishlist } = useContext(ShopContext);
   const [toastMessage, setToastMessage] = useState('');
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -161,7 +161,7 @@ const ProductDetailPage = () => {
   const handleBuyNow = () => {
     if (product) {
       addToCart({ ...product, selectedSize });
-      if (!user) {
+      if (!isAuthenticated) {
         navigate('/login?redirect=/checkout');
       } else {
         navigate('/checkout');

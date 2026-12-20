@@ -3,12 +3,21 @@ const router = express.Router();
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const Notification = require('../models/Notification');
-const { extractPlaceAndPincode, triggerOrderDriveSync } = require('../services/driveDataSyncService');
+const User = require('../models/User');
+const { optionalCustomerAuth } = require('../middleware/customerAuth');
+const {
+  extractPlaceAndPincode,
+  triggerOrderDriveSync,
+  triggerOrderDeleteDriveSync,
+  triggerUserBagItemsDriveSync,
+} = require('../services/driveDataSyncService');
 
-// Public customer orders feed (shows customer name, total price, place & pincode — never exposes phone or house street)
+// Public customer orders feed (only orders enabled by seller — never exposes phone or house street)
 router.get('/public', async (req, res) => {
   try {
-    const orders = await Order.find().sort({ createdAt: -1 }).lean();
+    const orders = await Order.find({ showOnPublicFeed: { $ne: false } })
+      .sort({ createdAt: -1 })
+      .lean();
     const publicOrders = orders.map((order) => {
       const { place, pincode } = extractPlaceAndPincode(order);
       const itemsCount = (order.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
@@ -21,6 +30,7 @@ router.get('/public', async (req, res) => {
         pincode,
         itemsCount,
         status: order.orderStatus || order.status || 'Confirmed',
+        showOnPublicFeed: order.showOnPublicFeed !== false,
         orderDate: order.orderDate || order.createdAt,
       };
     });
@@ -41,8 +51,18 @@ router.get('/', async (req, res) => {
 });
 
 // Create a new order
-router.post('/', async (req, res) => {
-  const order = new Order(req.body);
+router.post('/', optionalCustomerAuth, async (req, res) => {
+  const payload = { ...req.body };
+  if (req.customer) {
+    payload.userId = req.customer._id;
+    payload.customerUsername = req.customer.username;
+    if (!payload.customerId) {
+      payload.customerId = req.customer.phone || String(req.customer._id);
+    }
+  } else if (!payload.customerId) {
+    payload.customerId = payload.customerPhone || 'guest';
+  }
+  const order = new Order(payload);
   try {
     const newOrder = await order.save();
     
@@ -65,7 +85,20 @@ router.post('/', async (req, res) => {
     const io = req.app.get('io');
     if (io) io.emit('new-order', newOrder);
     triggerOrderDriveSync(newOrder);
-    
+
+    // Clear user's saved bag & update Google Drive (<username>/bag/bag-items.json)
+    if (req.customer) {
+      req.customer.bagItems = [];
+      await req.customer.save();
+      triggerUserBagItemsDriveSync(req.customer);
+      if (io) {
+        io.to(String(req.customer._id)).emit('bag-updated', {
+          userId: String(req.customer._id),
+          bagItems: [],
+        });
+      }
+    }
+
     res.status(201).json(newOrder);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -80,6 +113,7 @@ router.put('/:id/status', async (req, res) => {
     if (!order) return res.status(404).json({ message: 'Order not found' });
 
     order.status = status;
+    order.orderStatus = status;
     if (trackingLink) order.trackingLink = trackingLink;
     
     const updatedOrder = await order.save();
@@ -110,9 +144,56 @@ router.put('/:id/status', async (req, res) => {
     }
 
     triggerOrderDriveSync(updatedOrder);
+    const io = req.app.get('io');
+    if (io) io.emit('public-orders-updated', { orderId: updatedOrder._id });
     res.json(updatedOrder);
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+});
+
+// Toggle whether an order is visible on the customer website's "Customer Orders" page
+router.put('/:id/visibility', async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ message: 'Order not found' });
+
+    const nextVisible =
+      req.body.showOnPublicFeed !== undefined
+        ? Boolean(req.body.showOnPublicFeed)
+        : order.showOnPublicFeed === false;
+
+    order.showOnPublicFeed = nextVisible;
+    const updatedOrder = await order.save();
+
+    triggerOrderDriveSync(updatedOrder);
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('public-orders-updated', {
+        orderId: String(updatedOrder._id),
+        showOnPublicFeed: updatedOrder.showOnPublicFeed,
+      });
+    }
+
+    res.json(updatedOrder);
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+});
+
+// Delete an order (seller moderation / cleanup)
+router.delete('/:id', async (req, res) => {
+  try {
+    const deleted = await Order.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ message: 'Order not found' });
+
+    triggerOrderDeleteDriveSync(deleted);
+    const io = req.app.get('io');
+    if (io) io.emit('public-orders-updated', { deletedId: String(deleted._id) });
+
+    res.json({ deleted: true, id: String(deleted._id) });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 });
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'feedback_chat_screen.dart';
+import 'customer_management_screen.dart';
 import '../api_config.dart';
 import '../theme/app_theme.dart';
 
@@ -43,6 +44,54 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     }
   }
 
+  Future<void> _deleteFeedback(String id) async {
+    try {
+      final response = await http.delete(Uri.parse('${ApiConfig.baseUrl}/api/feedback/$id'));
+      if (response.statusCode == 200 && mounted) {
+        setState(() {
+          _feedbackList.removeWhere((item) => item['_id']?.toString() == id);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Feedback deleted')),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error deleting feedback: $e');
+    }
+  }
+
+  void _confirmDeleteFeedback(String id, String customerName) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete feedback', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        content: Text(
+          'Remove feedback from $customerName? It will disappear from the website immediately.',
+          style: const TextStyle(color: AppColors.inkSecondary, fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.inkSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _deleteFeedback(id);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -56,6 +105,16 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           child: Divider(height: 1, color: AppColors.borderSubtle),
         ),
         actions: [
+          IconButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CustomerManagementScreen(initialTab: 0)),
+              );
+            },
+            icon: const Icon(Icons.people_outline_rounded, size: 21),
+            tooltip: 'Customer Accounts',
+          ),
           IconButton(
             onPressed: _fetchFeedback,
             icon: const Icon(Icons.refresh_rounded, size: 21),
@@ -228,6 +287,20 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           ),
                         ],
                       ],
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      onPressed: () => _confirmDeleteFeedback(
+                        (feedback['_id'] ?? '').toString(),
+                        customerName,
+                      ),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 19,
+                        color: AppColors.danger,
+                      ),
+                      tooltip: 'Delete feedback',
+                      visualDensity: VisualDensity.compact,
                     ),
                   ],
                 ),
