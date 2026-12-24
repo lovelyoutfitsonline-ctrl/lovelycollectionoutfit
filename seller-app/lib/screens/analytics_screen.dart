@@ -167,16 +167,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.navyHeader,
         elevation: 0,
         title: const Text('Analysis'),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.borderSubtle),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: AppColors.gold.withValues(alpha: 0.45)),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, size: 21),
+            icon: const Icon(Icons.refresh_rounded, size: 21, color: AppColors.gold),
             onPressed: _fetchData,
             tooltip: 'Refresh',
           ),
@@ -184,9 +184,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.gold))
           : RefreshIndicator(
-              color: AppColors.ink,
+              color: AppColors.gold,
+              backgroundColor: AppColors.surface,
               onRefresh: _fetchData,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -307,18 +308,26 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.ink : AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected ? AppColors.gold : AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? AppColors.ink : AppColors.border,
+            color: isSelected ? AppColors.goldBright : AppColors.border,
           ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.gold.withValues(alpha: 0.35),
+                    blurRadius: 16,
+                  ),
+                ]
+              : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
               icon,
-              color: isSelected ? Colors.white70 : AppColors.inkSecondary,
+              color: isSelected ? AppColors.onGold : AppColors.gold,
               size: 19,
             ),
             const SizedBox(height: 12),
@@ -328,8 +337,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 21,
-                fontWeight: FontWeight.w700,
-                color: isSelected ? Colors.white : AppColors.ink,
+                fontWeight: FontWeight.w800,
+                color: isSelected ? AppColors.onGold : AppColors.goldBright,
                 letterSpacing: -0.4,
               ),
             ),
@@ -338,8 +347,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               title,
               style: TextStyle(
                 fontSize: 12,
-                color: isSelected ? Colors.white70 : AppColors.inkMuted,
-                fontWeight: FontWeight.w500,
+                color: isSelected ? AppColors.onGold.withValues(alpha: 0.78) : AppColors.inkMuted,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -409,15 +418,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         duration: const Duration(milliseconds: 160),
                         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                         decoration: BoxDecoration(
-                          color: isTabActive ? AppColors.ink : Colors.transparent,
+                          color: isTabActive ? AppColors.gold : Colors.transparent,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           tab,
                           style: TextStyle(
-                            color: isTabActive ? Colors.white : AppColors.inkSecondary,
+                            color: isTabActive ? AppColors.onGold : AppColors.inkSecondary,
                             fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -460,7 +469,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               horizontal: chartData.length > 7 ? 2.5 : 6,
                             ),
                             decoration: BoxDecoration(
-                              color: hasValue ? AppColors.ink : AppColors.borderSubtle,
+                              color: hasValue ? AppColors.gold : AppColors.surfaceSubtle,
                               borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
                             ),
                           ),
@@ -535,7 +544,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 child: ExpansionTile(
                   tilePadding: const EdgeInsets.symmetric(vertical: 4),
                   childrenPadding: const EdgeInsets.only(bottom: 12),
-                  iconColor: AppColors.ink,
+                  iconColor: AppColors.gold,
                   title: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -691,9 +700,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     Text(
                       '₹${product['price']}',
                       style: const TextStyle(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         fontSize: 14,
-                        color: AppColors.ink,
+                        color: AppColors.gold,
                       ),
                     ),
                   ],

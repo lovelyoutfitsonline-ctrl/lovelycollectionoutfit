@@ -55,6 +55,12 @@ class _MainScreenState extends State<MainScreen> {
     _initSocket();
   }
 
+  void selectTab(int index) {
+    if (mounted) {
+      setState(() => _selectedIndex = index);
+    }
+  }
+
   void _initSocket() {
     try {
       _socket = IO.io(
@@ -116,16 +122,9 @@ class _MainScreenState extends State<MainScreen> {
         child: Material(
           color: Colors.transparent,
           child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.ink,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+            decoration: AppTheme.goldBannerDecoration(
+              radius: 14,
+              backgroundColor: AppColors.navyHeader,
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
@@ -145,12 +144,13 @@ class _MainScreenState extends State<MainScreen> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
+                        color: AppColors.gold.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: const Icon(
                         Icons.shopping_bag_outlined,
-                        color: Colors.white,
+                        color: AppColors.gold,
                         size: 20,
                       ),
                     ),
@@ -166,15 +166,15 @@ class _MainScreenState extends State<MainScreen> {
                               Text(
                                 'New order received',
                                 style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.goldBright,
+                                  fontWeight: FontWeight.w700,
                                   fontSize: 13,
                                 ),
                               ),
                               Text(
                                 'Just now',
                                 style: TextStyle(
-                                  color: Colors.white54,
+                                  color: AppColors.goldMuted,
                                   fontSize: 11,
                                 ),
                               ),
@@ -184,7 +184,7 @@ class _MainScreenState extends State<MainScreen> {
                           Text(
                             'Order #$orderId · $itemsCount item(s) · ₹$totalAmount',
                             style: const TextStyle(
-                              color: Colors.white70,
+                              color: AppColors.ink,
                               fontSize: 12,
                             ),
                             maxLines: 1,
@@ -196,7 +196,7 @@ class _MainScreenState extends State<MainScreen> {
                     const SizedBox(width: 8),
                     const Icon(
                       Icons.chevron_right_rounded,
-                      color: Colors.white60,
+                      color: AppColors.gold,
                       size: 18,
                     ),
                   ],
@@ -245,7 +245,7 @@ class _MainScreenState extends State<MainScreen> {
             child: _buildCurrentScreen(),
           ),
 
-          // Add Item (+) Frosted Glass Button — Right side, directly above Feedback logo
+          // Add Item (+) Luxury Gold Button — Right side, directly above Feedback logo
           if (_selectedIndex != 3)
             Positioned(
               right: 18,
@@ -272,8 +272,13 @@ class _MainScreenState extends State<MainScreen> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.14),
-                          blurRadius: 16,
+                          color: AppColors.gold.withValues(alpha: 0.42),
+                          blurRadius: 18,
+                          spreadRadius: 0.5,
+                        ),
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          blurRadius: 12,
                           offset: const Offset(0, 6),
                         ),
                       ],
@@ -284,13 +289,21 @@ class _MainScreenState extends State<MainScreen> {
                         child: Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: AppColors.ink.withValues(alpha: 0.88),
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                AppColors.goldBright,
+                                AppColors.gold,
+                                AppColors.goldDark,
+                              ],
+                            ),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.35),
+                              color: AppColors.goldBright.withValues(alpha: 0.8),
                               width: 1.2,
                             ),
                           ),
-                          child: const Icon(Icons.add_rounded, color: Colors.white, size: 26),
+                          child: const Icon(Icons.add_rounded, color: AppColors.onGold, size: 26),
                         ),
                       ),
                     ),
@@ -299,7 +312,7 @@ class _MainScreenState extends State<MainScreen> {
               ),
             ),
 
-          // Refined Frosted Glassmorphism Floating Bottom Navigation Bar
+          // Midnight Royal Navy Frosted Glassmorphism Floating Bottom Navigation Bar
           Positioned(
             left: 14,
             right: 14,
@@ -311,25 +324,29 @@ class _MainScreenState extends State<MainScreen> {
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.07),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6),
+                      color: Colors.black.withValues(alpha: 0.52),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                    BoxShadow(
+                      color: AppColors.gold.withValues(alpha: 0.16),
+                      blurRadius: 18,
                     ),
                   ],
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(24),
                   child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                    filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
                     child: Container(
-                      height: 66,
+                      height: 68,
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.80),
+                        color: AppColors.navBar.withValues(alpha: 0.86),
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                          color: AppColors.border.withValues(alpha: 0.9),
-                          width: 1,
+                          color: AppColors.gold.withValues(alpha: 0.55),
+                          width: 1.1,
                         ),
                       ),
                       child: Row(
@@ -370,27 +387,40 @@ class _MainScreenState extends State<MainScreen> {
               height: 40,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isSelected
-                    ? AppColors.ink
-                    : AppColors.ink.withValues(alpha: 0.08),
+                gradient: isSelected
+                    ? const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [AppColors.goldBright, AppColors.gold, AppColors.goldDark],
+                      )
+                    : null,
+                color: isSelected ? null : AppColors.surface,
                 border: Border.all(
-                  color: isSelected ? AppColors.ink : AppColors.border,
-                  width: 1,
+                  color: isSelected ? AppColors.goldBright : AppColors.gold.withValues(alpha: 0.65),
+                  width: 1.2,
                 ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: AppColors.gold.withValues(alpha: 0.45),
+                          blurRadius: 12,
+                        ),
+                      ]
+                    : null,
               ),
               child: Icon(
                 isSelected ? Icons.shopping_bag_rounded : Icons.shopping_bag_outlined,
-                color: isSelected ? Colors.white : AppColors.ink,
-                size: 19,
+                color: isSelected ? AppColors.onGold : AppColors.gold,
+                size: 20,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               'Orders',
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? AppColors.ink : AppColors.inkMuted,
+                fontSize: 10.5,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected ? AppColors.goldBright : AppColors.goldMuted,
               ),
             ),
           ],
@@ -406,27 +436,42 @@ class _MainScreenState extends State<MainScreen> {
         onTap: () => _onItemTapped(index),
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              size: 21,
-              color: isSelected ? AppColors.ink : AppColors.inkMuted,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? AppColors.ink : AppColors.inkMuted,
+        child: Container(
+          height: double.infinity,
+          decoration: isSelected
+              ? BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      AppColors.gold.withValues(alpha: 0.22),
+                      Colors.transparent,
+                    ],
+                  ),
+                )
+              : null,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                isSelected ? activeIcon : icon,
+                size: 22,
+                color: isSelected ? AppColors.goldBright : AppColors.goldMuted,
               ),
-            ),
-          ],
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? AppColors.goldBright : AppColors.goldMuted,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

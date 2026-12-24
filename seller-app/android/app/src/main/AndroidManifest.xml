@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <application
-        android:label="Lovely outfit app"
+        android:label="𝐋𝐎𝐕𝐄𝐋𝐘 𝐎𝐔𝐓𝐅𝐈𝐓𝐒"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

@@ -73,7 +73,6 @@ const CustomerFeedbackPage = () => {
     try {
       const res = await axios.get(`${API_BASE_URL}/feedback`);
       const items = Array.isArray(res.data) ? res.data : [];
-      // Chronological chat order: oldest first, latest at bottom (shows cleanly from top down)
       const ordered = [...items].sort((a, b) => {
         const ta = new Date(a.createdAt || a.date || 0).getTime();
         const tb = new Date(b.createdAt || b.date || 0).getTime();
@@ -169,23 +168,23 @@ const CustomerFeedbackPage = () => {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#F5F5F7] pb-28 flex flex-col">
+    <div className="w-full min-h-screen bg-transparent pb-28 flex flex-col text-[#F6F2E9]">
       {/* Clean Sticky Header */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200/80">
+      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate(-1)}
-              className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+              className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-[#E3C070] hover:bg-[#142342] transition-colors"
               aria-label="Go Back"
             >
               <FiChevronLeft className="text-xl" />
             </button>
             <div>
-              <h1 className="text-[15px] font-semibold text-neutral-950 leading-tight">
+              <h1 className="text-[16px] font-bold gold-text leading-tight tracking-wide">
                 Customer Feedback
               </h1>
-              <p className="text-[11px] text-neutral-400 leading-tight">
+              <p className="text-[11px] font-semibold text-[#C8AD72] leading-tight">
                 {feedbackList.length} {feedbackList.length === 1 ? 'message' : 'messages'}
               </p>
             </div>
@@ -193,19 +192,19 @@ const CustomerFeedbackPage = () => {
         </div>
       </header>
 
-      {/* Feedback Chat Stream (Starts directly at top) */}
+      {/* Feedback Chat Stream */}
       <div className="max-w-2xl mx-auto w-full flex-grow px-4 pt-4 pb-10">
         {loading ? (
           <div className="py-20 flex justify-center">
-            <div className="w-6 h-6 border-2 border-neutral-900 border-t-transparent rounded-full animate-spin" />
+            <div className="w-6 h-6 border-2 border-[#E3C070] border-t-transparent rounded-full animate-spin" />
           </div>
         ) : feedbackList.length === 0 ? (
           <div className="py-24 text-center px-6">
-            <div className="w-12 h-12 rounded-full bg-white border border-neutral-200 flex items-center justify-center mx-auto mb-3 text-neutral-400">
+            <div className="w-12 h-12 rounded-full bg-[#111E38] border border-[#D4AF63]/40 flex items-center justify-center mx-auto mb-3 text-[#E3C070]">
               <FiMessageCircle className="text-xl" />
             </div>
-            <p className="text-sm font-medium text-neutral-900">No feedback messages yet</p>
-            <p className="text-xs text-neutral-500 mt-1">
+            <p className="text-sm font-semibold text-[#F6F2E9]">No feedback messages yet</p>
+            <p className="text-xs text-[#9FAAC0] mt-1">
               Tap the message button below to share your experience.
             </p>
           </div>
@@ -226,7 +225,7 @@ const CustomerFeedbackPage = () => {
                 <React.Fragment key={item._id || idx}>
                   {showDayDivider && (
                     <div className="flex justify-center py-2">
-                      <span className="text-[11px] font-medium text-neutral-500 bg-neutral-200/70 px-3 py-0.5 rounded-full">
+                      <span className="text-[11px] font-semibold text-[#C8AD72] bg-[#111E38] border border-[#D4AF63]/30 px-3 py-0.5 rounded-full">
                         {dayLabel}
                       </span>
                     </div>
@@ -239,7 +238,7 @@ const CustomerFeedbackPage = () => {
                       }`}
                     >
                       {!mine && (
-                        <div className="w-7 h-7 rounded-full bg-white border border-neutral-200 text-neutral-700 text-[10px] font-semibold flex items-center justify-center shrink-0 mb-0.5">
+                        <div className="w-7 h-7 rounded-full bg-[#111E38] border border-[#D4AF63]/45 text-[#E3C070] text-[10px] font-bold flex items-center justify-center shrink-0 mb-0.5">
                           {initials}
                         </div>
                       )}
@@ -247,15 +246,15 @@ const CustomerFeedbackPage = () => {
                       <div
                         className={`px-3.5 py-2.5 rounded-2xl ${
                           mine
-                            ? 'bg-neutral-900 text-white rounded-br-sm'
-                            : 'bg-white text-neutral-900 border border-neutral-200/80 rounded-bl-sm'
+                            ? 'bg-[#192D56] border border-[#E3C070]/65 text-[#F6F2E9] rounded-br-sm shadow-[0_6px_18px_rgba(3,8,20,0.45)]'
+                            : 'bg-[#111E38] text-[#F6F2E9] border border-[#D4AF63]/30 rounded-bl-sm'
                         }`}
                       >
                         {/* Sender Name + Compact Stars */}
                         <div className="flex items-center justify-between gap-3 mb-1">
                           <span
                             className={`text-[11px] font-semibold ${
-                              mine ? 'text-neutral-300' : 'text-neutral-600'
+                              mine ? 'text-[#F3D998]' : 'text-[#C8AD72]'
                             }`}
                           >
                             {mine ? `${name} (You)` : name}
@@ -266,29 +265,19 @@ const CustomerFeedbackPage = () => {
                                 key={s}
                                 className={`text-[10px] ${
                                   s <= itemRating
-                                    ? 'fill-amber-400 text-amber-400'
-                                    : mine
-                                      ? 'text-neutral-600'
-                                      : 'text-neutral-200'
+                                    ? 'fill-[#E3C070] text-[#E3C070]'
+                                    : 'text-[#394B70]'
                                 }`}
                               />
                             ))}
                           </span>
                         </div>
 
-                        <p
-                          className={`text-[13.5px] leading-relaxed whitespace-pre-line break-words ${
-                            mine ? 'text-white' : 'text-neutral-800'
-                          }`}
-                        >
+                        <p className="text-[13.5px] leading-relaxed whitespace-pre-line break-words text-[#F6F2E9]">
                           {item.comment}
                         </p>
 
-                        <span
-                          className={`block text-[10px] mt-1 text-right ${
-                            mine ? 'text-neutral-400' : 'text-neutral-400'
-                          }`}
-                        >
+                        <span className="block text-[10px] mt-1 text-right text-[#9FAAC0]">
                           {formatMessageTime(dateVal)}
                         </span>
                       </div>
@@ -297,11 +286,11 @@ const CustomerFeedbackPage = () => {
                     {/* Seller Reply Bubble underneath */}
                     {item.reply && (
                       <div className={`mt-1.5 max-w-[78%] ${mine ? 'mr-1' : 'ml-9'}`}>
-                        <div className="bg-white border border-neutral-200/80 border-l-2 border-l-neutral-900 rounded-xl px-3 py-2">
-                          <span className="text-[10px] font-semibold text-neutral-500 block">
-                            𝐋𝐨𝐯𝐞𝐥𝐲𝐨𝐮𝐭𝐟𝐢𝐭
+                        <div className="bg-[#0D1A33] border border-[#D4AF63]/35 border-l-2 border-l-[#E3C070] rounded-xl px-3 py-2">
+                          <span className="text-[10px] font-bold text-[#E3C070] block">
+                            𝐋𝐎𝐕𝐄𝐋𝐘 𝐎𝐔𝐓𝐅𝐈𝐓𝐒
                           </span>
-                          <p className="text-xs text-neutral-700 mt-0.5 leading-relaxed">
+                          <p className="text-xs text-[#E8E3D8] mt-0.5 leading-relaxed">
                             {item.reply}
                           </p>
                         </div>
@@ -322,7 +311,7 @@ const CustomerFeedbackPage = () => {
           <div className="max-w-2xl mx-auto px-4 flex justify-end">
             <button
               onClick={() => setComposerOpen(true)}
-              className="pointer-events-auto w-14 h-14 rounded-full bg-neutral-900 hover:bg-neutral-800 active:scale-95 text-white shadow-[0_10px_28px_rgba(0,0,0,0.22)] flex items-center justify-center transition-all"
+              className="pointer-events-auto w-14 h-14 rounded-full gold-btn active:scale-95 flex items-center justify-center transition-all"
               aria-label="Write Feedback"
               title="Write Feedback"
             >
@@ -335,22 +324,22 @@ const CustomerFeedbackPage = () => {
       {/* Slide-Up Chat Composer Sheet */}
       {composerOpen && (
         <div
-          className="fixed inset-0 z-[60] bg-black/30 backdrop-blur-[2px] flex items-end justify-center"
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex items-end justify-center"
           onClick={() => setComposerOpen(false)}
         >
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl bg-white rounded-t-2xl border-t border-neutral-200 px-4 pt-2.5 pb-6 space-y-3 shadow-2xl"
+            className="w-full max-w-2xl bg-[#0D1830] rounded-t-2xl border-t border-[#D4AF63]/50 px-4 pt-2.5 pb-6 space-y-3 shadow-[0_-12px_36px_rgba(0,0,0,0.6)]"
           >
-            <div className="w-9 h-1 rounded-full bg-neutral-200 mx-auto" />
+            <div className="w-9 h-1 rounded-full bg-[#D4AF63]/40 mx-auto" />
 
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-neutral-950">Write Feedback</span>
+              <span className="text-sm font-bold text-[#F3D998]">Write Feedback</span>
               <button
                 type="button"
                 onClick={() => setComposerOpen(false)}
-                className="w-8 h-8 rounded-lg hover:bg-neutral-100 flex items-center justify-center text-neutral-500"
+                className="w-8 h-8 rounded-lg hover:bg-[#162647] flex items-center justify-center text-[#E3C070]"
                 aria-label="Close"
               >
                 <FiX className="text-lg" />
@@ -364,7 +353,7 @@ const CustomerFeedbackPage = () => {
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Your name"
                 required
-                className="flex-1 h-10 px-3 bg-neutral-100 border border-transparent focus:bg-white focus:border-neutral-300 rounded-lg outline-none text-sm text-neutral-900 placeholder-neutral-400 transition-colors"
+                className="flex-1 h-10 px-3 bg-[#091224] border border-[#D4AF63]/35 focus:border-[#E3C070] rounded-lg outline-none text-sm text-[#F6F2E9] placeholder-[#7B8AA8] transition-colors"
               />
               <div className="flex items-center gap-0.5 shrink-0">
                 {[1, 2, 3, 4, 5].map((star) => (
@@ -377,7 +366,7 @@ const CustomerFeedbackPage = () => {
                   >
                     <FiStar
                       className={`text-base ${
-                        star <= rating ? 'fill-amber-400 text-amber-500' : 'text-neutral-300'
+                        star <= rating ? 'fill-[#E3C070] text-[#E3C070]' : 'text-[#394B70]'
                       }`}
                     />
                   </button>
@@ -385,7 +374,7 @@ const CustomerFeedbackPage = () => {
               </div>
             </div>
 
-            {errorMsg && <p className="text-xs text-red-600">{errorMsg}</p>}
+            {errorMsg && <p className="text-xs text-rose-300">{errorMsg}</p>}
 
             <div className="flex items-end gap-2">
               <textarea
@@ -401,12 +390,12 @@ const CustomerFeedbackPage = () => {
                 }}
                 placeholder="Message..."
                 required
-                className="flex-grow px-3.5 py-2.5 bg-neutral-100 border border-transparent focus:bg-white focus:border-neutral-300 rounded-xl outline-none text-sm text-neutral-900 placeholder-neutral-400 resize-none transition-colors"
+                className="flex-grow px-3.5 py-2.5 bg-[#091224] border border-[#D4AF63]/35 focus:border-[#E3C070] rounded-xl outline-none text-sm text-[#F6F2E9] placeholder-[#7B8AA8] resize-none transition-colors"
               />
               <button
                 type="submit"
                 disabled={submitting || !comment.trim()}
-                className="w-11 h-11 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-200 text-white disabled:text-neutral-400 flex items-center justify-center shrink-0 transition-colors"
+                className="w-11 h-11 rounded-xl gold-btn disabled:opacity-40 flex items-center justify-center shrink-0 transition-all"
                 aria-label="Send feedback"
               >
                 <FiSend className="text-base" />

@@ -23,10 +23,10 @@ function formatPrice(amount) {
 
 function getStatusDotClass(status) {
   const s = String(status || '').toLowerCase();
-  if (s === 'delivered') return 'bg-emerald-600';
-  if (s === 'shipped') return 'bg-neutral-900';
-  if (s === 'cancelled') return 'bg-red-500';
-  return 'bg-neutral-400';
+  if (s === 'delivered') return 'bg-emerald-400';
+  if (s === 'shipped') return 'bg-[#E3C070]';
+  if (s === 'cancelled') return 'bg-rose-400';
+  return 'bg-[#C8AD72]';
 }
 
 const CustomerOrdersFeedPage = () => {
@@ -84,19 +84,19 @@ const CustomerOrdersFeedPage = () => {
   }, [orders, query]);
 
   return (
-    <div className="w-full min-h-screen bg-white pb-24">
+    <div className="w-full min-h-screen bg-transparent pb-24 text-[#F6F2E9]">
       {/* Sticky Minimal Header */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200/80">
+      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate(-1)}
-              className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+              className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-[#E3C070] hover:bg-[#142342] transition-colors"
               aria-label="Go Back"
             >
               <FiChevronLeft className="text-xl" />
             </button>
-            <h1 className="text-[15px] font-semibold tracking-[-0.01em] text-neutral-950">
+            <h1 className="text-[16px] font-bold tracking-wide gold-text">
               Customer Orders
             </h1>
           </div>
@@ -104,7 +104,7 @@ const CustomerOrdersFeedPage = () => {
           <button
             onClick={() => fetchPublicOrders({ silent: true })}
             disabled={loading || refreshing}
-            className="w-9 h-9 -mr-1 rounded-lg flex items-center justify-center text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 transition-colors"
+            className="w-9 h-9 -mr-1 rounded-lg flex items-center justify-center text-[#E3C070] hover:bg-[#142342] transition-colors"
             aria-label="Refresh orders"
             title="Refresh"
           >
@@ -113,46 +113,46 @@ const CustomerOrdersFeedPage = () => {
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto sm:border-x sm:border-neutral-100 min-h-[calc(100vh-3.5rem)]">
+      <main className="max-w-2xl mx-auto sm:border-x sm:border-[#D4AF63]/20 min-h-[calc(100vh-3.5rem)]">
         {/* Compact Editorial Summary Bar */}
         {!loading && orders.length > 0 && (
-          <section className="grid grid-cols-2 divide-x divide-neutral-100 border-b border-neutral-100">
+          <section className="grid grid-cols-2 divide-x divide-[#D4AF63]/25 border-b border-[#D4AF63]/25 bg-[#0D1A33]/75">
             <div className="px-4 py-4">
-              <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-neutral-400">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#C8AD72]">
                 Orders Placed
               </p>
-              <p className="text-xl font-semibold tracking-tight text-neutral-950 tabular-nums mt-1">
+              <p className="text-xl font-bold tracking-tight text-[#F3D998] tabular-nums mt-1">
                 {orders.length}
               </p>
             </div>
             <div className="px-4 py-4">
-              <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-neutral-400">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#C8AD72]">
                 Delivery Locations
               </p>
-              <p className="text-xl font-semibold tracking-tight text-neutral-950 tabular-nums mt-1">
+              <p className="text-xl font-bold tracking-tight text-[#F3D998] tabular-nums mt-1">
                 {uniqueLocationsCount}
               </p>
             </div>
           </section>
         )}
 
-        {/* Quiet Search Bar (auto-appears once there are multiple orders) */}
+        {/* Quiet Search Bar */}
         {!loading && orders.length >= 4 && (
-          <div className="px-4 py-3 border-b border-neutral-100">
+          <div className="px-4 py-3 border-b border-[#D4AF63]/20">
             <div className="relative flex items-center">
-              <FiSearch className="absolute left-3 text-neutral-400 text-sm pointer-events-none" />
+              <FiSearch className="absolute left-3 text-[#C8AD72] text-sm pointer-events-none" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search customer, city, or pincode..."
-                className="w-full h-9 pl-9 pr-8 bg-neutral-100/80 focus:bg-white border border-transparent focus:border-neutral-300 rounded-lg text-[13px] text-neutral-900 placeholder-neutral-400 outline-none transition-colors"
+                className="w-full h-9 pl-9 pr-8 bg-[#0B152B] border border-[#D4AF63]/35 focus:border-[#E3C070] rounded-lg text-[13px] text-[#F6F2E9] placeholder-[#7B8AA8] outline-none transition-colors"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="absolute right-2.5 text-neutral-400 hover:text-neutral-700"
+                  className="absolute right-2.5 text-[#C8AD72] hover:text-[#F3D998]"
                   aria-label="Clear search"
                 >
                   <FiX className="text-sm" />
@@ -164,11 +164,11 @@ const CustomerOrdersFeedPage = () => {
 
         {/* Ledger Column Header */}
         {!loading && orders.length > 0 && (
-          <div className="px-4 py-2 bg-neutral-50/70 border-b border-neutral-100 flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
+          <div className="px-4 py-2 bg-[#0B152B]/80 border-b border-[#D4AF63]/20 flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-[#C8AD72]">
               Customer & Delivery
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
+            <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-[#C8AD72]">
               Amount
             </span>
           </div>
@@ -176,38 +176,38 @@ const CustomerOrdersFeedPage = () => {
 
         {/* Content */}
         {loading ? (
-          <div className="divide-y divide-neutral-100">
+          <div className="divide-y divide-[#D4AF63]/15">
             {[0, 1, 2].map((i) => (
               <div key={i} className="px-4 py-4 flex items-start justify-between gap-4 animate-pulse">
                 <div className="space-y-2 flex-1">
-                  <div className="h-4 w-32 bg-neutral-100 rounded" />
-                  <div className="h-3 w-48 bg-neutral-100 rounded" />
-                  <div className="h-2.5 w-24 bg-neutral-100 rounded" />
+                  <div className="h-4 w-32 bg-[#162647] rounded" />
+                  <div className="h-3 w-48 bg-[#162647] rounded" />
+                  <div className="h-2.5 w-24 bg-[#162647] rounded" />
                 </div>
                 <div className="space-y-2 flex flex-col items-end">
-                  <div className="h-4 w-14 bg-neutral-100 rounded" />
-                  <div className="h-2.5 w-16 bg-neutral-100 rounded" />
+                  <div className="h-4 w-14 bg-[#162647] rounded" />
+                  <div className="h-2.5 w-16 bg-[#162647] rounded" />
                 </div>
               </div>
             ))}
           </div>
         ) : orders.length === 0 ? (
           <div className="px-6 py-24 text-center">
-            <p className="text-sm font-medium text-neutral-900">No customer orders yet</p>
-            <p className="text-xs text-neutral-500 mt-1">
+            <p className="text-sm font-semibold text-[#F6F2E9]">No customer orders yet</p>
+            <p className="text-xs text-[#9FAAC0] mt-1">
               Confirmed orders will appear here in real time.
             </p>
           </div>
         ) : filteredOrders.length === 0 ? (
           <div className="px-6 py-16 text-center">
-            <p className="text-sm font-medium text-neutral-800">No matching orders</p>
-            <p className="text-xs text-neutral-500 mt-1">
+            <p className="text-sm font-semibold text-[#F6F2E9]">No matching orders</p>
+            <p className="text-xs text-[#9FAAC0] mt-1">
               Try a different customer name, city, or pincode.
             </p>
           </div>
         ) : (
           <>
-            <ul className="divide-y divide-neutral-100">
+            <ul className="divide-y divide-[#D4AF63]/20">
               {filteredOrders.map((order, idx) => {
                 const name = String(order.customerName || 'Customer').trim();
                 const place = String(order.place || '').trim();
@@ -219,29 +219,29 @@ const CustomerOrdersFeedPage = () => {
                 return (
                   <li
                     key={order._id || order.orderId || idx}
-                    className="px-4 py-4 hover:bg-neutral-50/70 transition-colors"
+                    className="px-4 py-4 hover:bg-[#111E38]/65 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-4">
                       {/* Left: Name, Place + Pincode, Meta */}
                       <div className="min-w-0 flex-1">
-                        <p className="text-[15px] font-semibold tracking-[-0.01em] text-neutral-950 truncate">
+                        <p className="text-[15px] font-bold tracking-[-0.01em] text-[#F6F2E9] truncate">
                           {name}
                         </p>
 
-                        <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 mt-1 text-[13px] text-neutral-600">
-                          <FiMapPin className="text-neutral-400 text-[12px] shrink-0" />
+                        <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 mt-1 text-[13px] text-[#C8D0E0]">
+                          <FiMapPin className="text-[#E3C070] text-[12px] shrink-0" />
                           <span className="truncate">{place || 'India'}</span>
                           {pincode && (
                             <>
-                              <span className="text-neutral-300">·</span>
-                              <span className="font-mono text-[12px] text-neutral-500 tracking-tight">
+                              <span className="text-[#C8AD72]/60">·</span>
+                              <span className="font-mono text-[12px] text-[#C8AD72] tracking-tight">
                                 {pincode}
                               </span>
                             </>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2 mt-2 text-[11.5px] text-neutral-400 tabular-nums">
+                        <div className="flex items-center gap-2 mt-2 text-[11.5px] text-[#8E9BB5] tabular-nums">
                           <span>
                             {itemsCount > 0
                               ? `${itemsCount} ${itemsCount === 1 ? 'item' : 'items'}`
@@ -249,7 +249,7 @@ const CustomerOrdersFeedPage = () => {
                           </span>
                           {formattedDate && (
                             <>
-                              <span className="text-neutral-300">·</span>
+                              <span className="text-[#C8AD72]/50">·</span>
                               <span>{formattedDate}</span>
                             </>
                           )}
@@ -258,12 +258,12 @@ const CustomerOrdersFeedPage = () => {
 
                       {/* Right: Total Price & Quiet Status */}
                       <div className="text-right shrink-0 pt-0.5">
-                        <p className="text-[16px] font-semibold tracking-[-0.02em] text-neutral-950 tabular-nums">
+                        <p className="text-[16px] font-bold tracking-[-0.02em] text-[#E3C070] tabular-nums">
                           {formatPrice(order.total)}
                         </p>
                         <div className="inline-flex items-center justify-end gap-1.5 mt-1.5">
                           <span className={`w-1.5 h-1.5 rounded-full ${getStatusDotClass(status)}`} />
-                          <span className="text-[11px] font-medium text-neutral-500">
+                          <span className="text-[11px] font-semibold text-[#C8AD72]">
                             {status}
                           </span>
                         </div>
@@ -274,7 +274,7 @@ const CustomerOrdersFeedPage = () => {
               })}
             </ul>
 
-            <p className="px-4 py-6 text-center text-[11px] text-neutral-400">
+            <p className="px-4 py-6 text-center text-[11px] text-[#8E9BB5]">
               Customer contact numbers and street addresses are hidden for privacy.
             </p>
           </>

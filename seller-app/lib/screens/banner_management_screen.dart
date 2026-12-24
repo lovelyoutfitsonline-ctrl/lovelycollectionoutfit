@@ -325,9 +325,12 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
             }
 
             return Container(
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              decoration: BoxDecoration(
+                color: AppColors.navyHeader,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                border: Border(
+                  top: BorderSide(color: AppColors.gold.withValues(alpha: 0.55), width: 1.2),
+                ),
               ),
               padding: EdgeInsets.only(
                 left: 20,
@@ -358,13 +361,13 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                           isEditing ? 'Edit Banner' : 'Add Banner',
                           style: const TextStyle(
                             fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.ink,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.gold,
                           ),
                         ),
                         IconButton(
                           onPressed: () => Navigator.pop(sheetContext),
-                          icon: const Icon(Icons.close_rounded, color: AppColors.inkSecondary, size: 20),
+                          icon: const Icon(Icons.close_rounded, color: AppColors.goldMuted, size: 20),
                         ),
                       ],
                     ),
@@ -374,73 +377,75 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                       child: Container(
                         width: double.infinity,
                         height: 185,
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceSubtle,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
+                        decoration: AppTheme.goldBannerDecoration(
+                          radius: 14,
+                          backgroundColor: AppColors.surface,
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: pickedImageBytes != null
-                            ? Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Image.memory(pickedImageBytes!, fit: BoxFit.cover),
-                                  Positioned(
-                                    left: 10,
-                                    bottom: 10,
-                                    child: _darkBadge(
-                                      '${pickedMimeType ?? 'image'} · ${formatBytes(pickedImageBytes!.length)}',
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12.5),
+                          child: pickedImageBytes != null
+                              ? Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Image.memory(pickedImageBytes!, fit: BoxFit.cover),
+                                    Positioned(
+                                      left: 10,
+                                      bottom: 10,
+                                      child: _darkBadge(
+                                        '${pickedMimeType ?? 'image'} · ${formatBytes(pickedImageBytes!.length)}',
+                                      ),
                                     ),
-                                  ),
-                                  Positioned(
-                                    right: 10,
-                                    bottom: 10,
-                                    child: _darkBadge('Change Photo'),
-                                  ),
-                                ],
-                              )
-                            : isEditing &&
-                                    (existingBanner['image']?.toString().isNotEmpty ?? false)
-                                ? Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      _buildBannerImage(existingBanner['image'].toString()),
-                                      Positioned(
-                                        right: 10,
-                                        bottom: 10,
-                                        child: _darkBadge('Replace Photo'),
-                                      ),
-                                    ],
-                                  )
-                                : const Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Icons.add_photo_alternate_outlined,
-                                        color: AppColors.inkSecondary,
-                                        size: 30,
-                                      ),
-                                      SizedBox(height: 8),
-                                      Text(
-                                        'Tap to select banner photo',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w500,
-                                          fontSize: 13,
-                                          color: AppColors.ink,
+                                    Positioned(
+                                      right: 10,
+                                      bottom: 10,
+                                      child: _darkBadge('Change Photo'),
+                                    ),
+                                  ],
+                                )
+                              : isEditing &&
+                                      (existingBanner['image']?.toString().isNotEmpty ?? false)
+                                  ? Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        _buildBannerImage(existingBanner['image'].toString()),
+                                        Positioned(
+                                          right: 10,
+                                          bottom: 10,
+                                          child: _darkBadge('Replace Photo'),
                                         ),
-                                      ),
-                                      SizedBox(height: 2),
-                                      Text(
-                                        'Recommended landscape 16:10',
-                                        style: TextStyle(fontSize: 11, color: AppColors.inkMuted),
-                                      ),
-                                    ],
-                                  ),
+                                      ],
+                                    )
+                                  : const Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.add_photo_alternate_outlined,
+                                          color: AppColors.gold,
+                                          size: 30,
+                                        ),
+                                        SizedBox(height: 8),
+                                        Text(
+                                          'Tap to select banner photo',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 13,
+                                            color: AppColors.ink,
+                                          ),
+                                        ),
+                                        SizedBox(height: 2),
+                                        Text(
+                                          'Recommended landscape 16:10',
+                                          style: TextStyle(fontSize: 11, color: AppColors.inkMuted),
+                                        ),
+                                      ],
+                                    ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 14),
                     TextField(
                       controller: titleController,
+                      style: const TextStyle(color: AppColors.ink, fontSize: 14),
                       decoration: AppTheme.inputDecoration(
                         labelText: 'Banner name (optional)',
                         hintText: 'e.g. Festive Collection',
@@ -463,21 +468,16 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                       height: 48,
                       child: ElevatedButton(
                         onPressed: isSaving ? null : saveBanner,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.ink,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          elevation: 0,
-                        ),
+                        style: AppTheme.goldButtonStyle(),
                         child: isSaving
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                child: CircularProgressIndicator(color: AppColors.onGold, strokeWidth: 2),
                               )
                             : Text(
                                 isEditing ? 'Save Changes' : 'Add Banner',
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                               ),
                       ),
                     ),
@@ -551,13 +551,13 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.navyHeader,
         elevation: 0,
         automaticallyImplyLeading: false,
         title: const Text('Banners'),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.borderSubtle),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: AppColors.gold.withValues(alpha: 0.45)),
         ),
         actions: [
           Padding(
@@ -566,15 +566,15 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
               child: TextButton.icon(
                 onPressed: () => _openBannerEditor(),
                 style: TextButton.styleFrom(
-                  backgroundColor: AppColors.ink,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.gold,
+                  foregroundColor: AppColors.onGold,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 17),
                 label: const Text(
                   'Add Banner',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -582,16 +582,17 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
         ],
       ),
       body: RefreshIndicator(
-        color: AppColors.ink,
+        color: AppColors.gold,
+        backgroundColor: AppColors.surface,
         onRefresh: _fetchBanners,
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+            ? const Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.gold))
             : _errorMessage != null
                 ? ListView(
                     padding: const EdgeInsets.all(24),
                     children: [
                       const SizedBox(height: 90),
-                      const Icon(Icons.cloud_off_outlined, size: 38, color: AppColors.inkMuted),
+                      const Icon(Icons.cloud_off_outlined, size: 38, color: AppColors.goldMuted),
                       const SizedBox(height: 12),
                       Text(
                         _errorMessage!,
@@ -602,13 +603,8 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                       Center(
                         child: ElevatedButton(
                           onPressed: _fetchBanners,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.ink,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          child: const Text('Retry'),
+                          style: AppTheme.goldButtonStyle(),
+                          child: const Text('Retry', style: TextStyle(fontWeight: FontWeight.w700)),
                         ),
                       ),
                     ],
@@ -620,24 +616,20 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                           const SizedBox(height: 100),
                           Container(
                             padding: const EdgeInsets.all(28),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.border),
-                            ),
+                            decoration: AppTheme.goldCardDecoration(radius: 16),
                             child: Column(
                               children: [
                                 const Icon(
                                   Icons.view_carousel_outlined,
                                   size: 36,
-                                  color: AppColors.inkMuted,
+                                  color: AppColors.gold,
                                 ),
                                 const SizedBox(height: 12),
                                 const Text(
                                   'No banners yet',
                                   style: TextStyle(
                                     fontSize: 15,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w700,
                                     color: AppColors.ink,
                                   ),
                                 ),
@@ -651,15 +643,8 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                                 ElevatedButton.icon(
                                   onPressed: () => _openBannerEditor(),
                                   icon: const Icon(Icons.add_rounded, size: 18),
-                                  label: const Text('Add Banner'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.ink,
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
+                                  label: const Text('Add Banner', style: TextStyle(fontWeight: FontWeight.w700)),
+                                  style: AppTheme.goldButtonStyle(),
                                 ),
                               ],
                             ),
@@ -667,7 +652,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                         ],
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 140),
                         itemCount: _banners.length,
                         itemBuilder: (context, index) {
                           final Map<String, dynamic> banner =
@@ -681,112 +666,113 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                           final bool isActive = banner['active'] != false;
 
                           return Container(
-                            margin: const EdgeInsets.only(bottom: 14),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AspectRatio(
-                                  aspectRatio: 16 / 10,
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      _buildBannerImage(image),
-                                      Positioned(
-                                        top: 10,
-                                        left: 10,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 9,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(alpha: 0.72),
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 6,
-                                                height: 6,
-                                                decoration: BoxDecoration(
-                                                  color: isActive
-                                                      ? const Color(0xFF4ADE80)
-                                                      : Colors.white54,
-                                                  shape: BoxShape.circle,
-                                                ),
+                            margin: const EdgeInsets.only(bottom: 18),
+                            decoration: AppTheme.goldBannerDecoration(radius: 16),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(14.5),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  AspectRatio(
+                                    aspectRatio: 16 / 10,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        _buildBannerImage(image),
+                                        Positioned(
+                                          top: 10,
+                                          left: 10,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 9,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.canvas.withValues(alpha: 0.84),
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(
+                                                color: AppColors.gold.withValues(alpha: 0.65),
                                               ),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                isActive ? 'Live' : 'Hidden',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w500,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Container(
+                                                  width: 6,
+                                                  height: 6,
+                                                  decoration: BoxDecoration(
+                                                    color: isActive
+                                                        ? AppColors.success
+                                                        : AppColors.inkMuted,
+                                                    shape: BoxShape.circle,
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  isActive ? 'Live' : 'Hidden',
+                                                  style: const TextStyle(
+                                                    color: AppColors.goldBright,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.ink,
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.goldBright,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      IconButton(
-                                        tooltip: isActive ? 'Hide Banner' : 'Show Banner',
-                                        onPressed: () => _toggleBannerActive(banner),
-                                        icon: Icon(
-                                          isActive
-                                              ? Icons.visibility_outlined
-                                              : Icons.visibility_off_outlined,
-                                          size: 20,
-                                          color: isActive ? AppColors.ink : AppColors.inkMuted,
+                                        IconButton(
+                                          tooltip: isActive ? 'Hide Banner' : 'Show Banner',
+                                          onPressed: () => _toggleBannerActive(banner),
+                                          icon: Icon(
+                                            isActive
+                                                ? Icons.visibility_outlined
+                                                : Icons.visibility_off_outlined,
+                                            size: 20,
+                                            color: isActive ? AppColors.gold : AppColors.inkMuted,
+                                          ),
                                         ),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Edit Banner',
-                                        onPressed: () => _openBannerEditor(existingBanner: banner),
-                                        icon: const Icon(
-                                          Icons.edit_outlined,
-                                          size: 20,
-                                          color: AppColors.inkSecondary,
+                                        IconButton(
+                                          tooltip: 'Edit Banner',
+                                          onPressed: () => _openBannerEditor(existingBanner: banner),
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            size: 20,
+                                            color: AppColors.goldMuted,
+                                          ),
                                         ),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Remove Banner',
-                                        onPressed: () => _deleteBanner(id),
-                                        icon: const Icon(
-                                          Icons.delete_outline_rounded,
-                                          size: 20,
-                                          color: AppColors.danger,
+                                        IconButton(
+                                          tooltip: 'Remove Banner',
+                                          onPressed: () => _deleteBanner(id),
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 20,
+                                            color: AppColors.danger,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           );
                         },

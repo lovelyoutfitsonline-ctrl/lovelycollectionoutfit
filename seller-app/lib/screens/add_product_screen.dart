@@ -471,12 +471,12 @@ class _AddProductScreenState extends State<AddProductScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.navyHeader,
         elevation: 0,
         title: Text(widget.isEditing ? 'Edit Product' : 'New Product'),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.borderSubtle),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: AppColors.gold.withValues(alpha: 0.45)),
         ),
       ),
       body: SingleChildScrollView(
@@ -556,21 +556,16 @@ class _AddProductScreenState extends State<AddProductScreen> {
               height: 50,
               child: ElevatedButton(
                 onPressed: _isLoading ? null : _publishProduct,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.ink,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  elevation: 0,
-                ),
+                style: AppTheme.goldButtonStyle(),
                 child: _isLoading
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        child: CircularProgressIndicator(color: AppColors.onGold, strokeWidth: 2),
                       )
                     : Text(
                         widget.isEditing ? 'Save Changes' : 'Publish Product',
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                       ),
               ),
             ),
@@ -597,9 +592,9 @@ class _AddProductScreenState extends State<AddProductScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.canvas,
+        color: AppColors.navyHeader,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _isOfferProduct ? AppColors.ink : AppColors.border),
+        border: Border.all(color: _isOfferProduct ? AppColors.gold : AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -609,18 +604,18 @@ class _AddProductScreenState extends State<AddProductScreen> {
             children: [
               const Row(
                 children: [
-                  Icon(Icons.local_offer_outlined, size: 18, color: AppColors.ink),
+                  Icon(Icons.local_offer_outlined, size: 18, color: AppColors.gold),
                   SizedBox(width: 8),
                   Text(
                     'Include in combo offer',
-                    style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: AppColors.ink),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: AppColors.ink),
                   ),
                 ],
               ),
               Switch(
                 value: _isOfferProduct,
-                activeTrackColor: AppColors.ink,
-                activeThumbColor: Colors.white,
+                activeTrackColor: AppColors.gold,
+                activeThumbColor: AppColors.onGold,
                 onChanged: (value) {
                   setState(() {
                     _isOfferProduct = value;
@@ -649,6 +644,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   isExpanded: true,
+                  dropdownColor: AppColors.surface,
                   value: _selectedOfferType,
                   style: const TextStyle(color: AppColors.ink, fontSize: 13),
                   items: const [
@@ -830,11 +826,11 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   child: const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.add_photo_alternate_outlined, size: 24, color: AppColors.ink),
+                      Icon(Icons.add_photo_alternate_outlined, size: 24, color: AppColors.gold),
                       SizedBox(height: 6),
                       Text(
                         'Add Photos',
-                        style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 12),
+                        style: TextStyle(color: AppColors.goldBright, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                       SizedBox(height: 2),
                       Text(
@@ -905,7 +901,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 ),
               TextButton(
                 onPressed: _pickProductVideo,
-                style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+                style: TextButton.styleFrom(foregroundColor: AppColors.gold),
                 child: Text(
                   (_productVideoFile != null ||
                           (_existingVideoUrl != null && _existingVideoUrl!.isNotEmpty))
@@ -979,6 +975,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               isExpanded: true,
+              dropdownColor: AppColors.surface,
               value: _categories.contains(_selectedCategory)
                   ? _selectedCategory
                   : (_categories.isNotEmpty ? _categories[0] : null),
@@ -990,8 +987,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     value,
                     style: TextStyle(
                       fontSize: 14,
-                      color: isAdd ? AppColors.ink : AppColors.ink,
-                      fontWeight: isAdd ? FontWeight.w600 : FontWeight.w400,
+                      color: isAdd ? AppColors.gold : AppColors.ink,
+                      fontWeight: isAdd ? FontWeight.w700 : FontWeight.w400,
                     ),
                   ),
                 );
@@ -1222,19 +1219,14 @@ class _AddProductScreenState extends State<AddProductScreen> {
                           setDialogState(() => isAddingCategory = false);
                         }
                       },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.ink,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
+                style: AppTheme.goldButtonStyle(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), radius: 8),
                 child: isAddingCategory
                     ? const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        child: CircularProgressIndicator(color: AppColors.onGold, strokeWidth: 2),
                       )
-                    : const Text('Add'),
+                    : const Text('Add', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ],
           );
@@ -1295,15 +1287,15 @@ class _AddProductScreenState extends State<AddProductScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.ink : AppColors.surface,
+                  color: isSelected ? AppColors.gold : AppColors.navyHeader,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isSelected ? AppColors.ink : AppColors.border),
+                  border: Border.all(color: isSelected ? AppColors.goldBright : AppColors.border),
                 ),
                 child: Text(
                   size,
                   style: TextStyle(
-                    color: isSelected ? Colors.white : AppColors.ink,
-                    fontWeight: FontWeight.w500,
+                    color: isSelected ? AppColors.onGold : AppColors.ink,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     fontSize: 12,
                   ),
                 ),
@@ -1332,14 +1324,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
               height: 46,
               child: ElevatedButton(
                 onPressed: _addCustomSize,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.ink,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  elevation: 0,
-                ),
-                child: const Text('Add', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                style: AppTheme.goldButtonStyle(padding: const EdgeInsets.symmetric(horizontal: 16)),
+                child: const Text('Add', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               ),
             ),
           ],

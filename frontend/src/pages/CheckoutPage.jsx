@@ -12,9 +12,18 @@ const CheckoutPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, token, isAuthenticated, loading: authLoading, updateProfile } = useContext(AuthContext);
-  const { cart, calculateCartTotals, clearCart, refetchOrders } = useContext(ShopContext);
+  const {
+    cart,
+    calculateCartTotals,
+    clearCart,
+    refetchOrders,
+    refetchProducts,
+    getCartStockIssues,
+  } = useContext(ShopContext);
   const { total: itemTotal, savings, comboDetails, shipping } = calculateCartTotals(cart);
   const totalAmount = itemTotal + shipping;
+  const stockIssues = getCartStockIssues();
+  const hasStockIssues = stockIssues.length > 0;
   const [isProcessing, setIsProcessing] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -99,6 +108,11 @@ const CheckoutPage = () => {
   };
 
   const triggerPaymentFlow = async () => {
+    if (hasStockIssues) {
+      setErrorMessage(stockIssues[0].message);
+      return;
+    }
+
     updateProfile(formData);
     setIsProcessing(true);
     setErrorMessage('');
@@ -129,7 +143,7 @@ const CheckoutPage = () => {
         key: razorpayKey,
         amount: orderData.amount,
         currency: orderData.currency || 'INR',
-        name: '𝐋𝐨𝐯𝐞𝐥𝐲𝐨𝐮𝐭𝐟𝐢𝐭',
+        name: '𝐋𝐎𝐕𝐄𝐋𝐘 𝐎𝐔𝐓𝐅𝐈𝐓𝐒',
         description: 'Order Checkout Payment',
         order_id: orderId,
         handler: async function (payResponse) {
@@ -152,14 +166,17 @@ const CheckoutPage = () => {
               setIsVerifying(false);
               if (clearCart) clearCart();
               if (refetchOrders) refetchOrders();
+              if (refetchProducts) refetchProducts();
               navigate('/orders');
             } else {
               setIsVerifying(false);
+              if (refetchProducts) refetchProducts();
               setErrorMessage(verifyRes.data?.error || 'Payment signature verification failed.');
             }
           } catch (verifyErr) {
             console.error('[VERIFICATION ERROR]', verifyErr);
             setIsVerifying(false);
+            if (refetchProducts) refetchProducts();
             setErrorMessage(
               verifyErr.response?.data?.error || 'Payment signature verification failed.'
             );
@@ -170,7 +187,7 @@ const CheckoutPage = () => {
           contact: formData.phone,
         },
         theme: {
-          color: '#111111',
+          color: '#0A1326',
         },
         modal: {
           ondismiss: function () {
@@ -195,6 +212,9 @@ const CheckoutPage = () => {
     } catch (error) {
       console.error('[PAYMENT ERROR] Secure checkout initialization failed:', error);
       setIsProcessing(false);
+      if (error.response?.status === 409 && refetchProducts) {
+        refetchProducts();
+      }
       setErrorMessage(
         error.response?.data?.error ||
           'Checkout failed to initialize. Please check your connection and try again.'
@@ -235,34 +255,46 @@ const CheckoutPage = () => {
   }
 
   const inputClass =
-    'w-full px-3.5 py-2.5 bg-white border border-neutral-200 focus:border-neutral-900 rounded-lg outline-none text-sm text-neutral-900 placeholder-neutral-400 transition-colors';
+    'w-full px-3.5 py-2.5 bg-[#0B152B] border border-[#D4AF63]/35 focus:border-[#E3C070] rounded-lg outline-none text-sm text-[#F6F2E9] placeholder-[#7B8AA8] transition-colors';
 
   return (
-    <div className="w-full min-h-screen bg-neutral-50 pb-28">
+    <div className="w-full min-h-screen bg-transparent pb-28 text-[#F6F2E9]">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200/80">
+      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate(-1)}
-              className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+              className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-[#E3C070] hover:bg-[#142342] transition-colors"
               aria-label="Go Back"
             >
               <FiChevronLeft className="text-xl" />
             </button>
-            <h1 className="text-[16px] font-semibold text-neutral-950">Checkout</h1>
+            <h1 className="text-[16px] font-bold gold-text tracking-wide">Checkout</h1>
           </div>
-          <span className="text-xs text-neutral-500">Step {step} of 3</span>
+          <span className="text-xs font-medium text-[#C8AD72]">Step {step} of 3</span>
         </div>
       </header>
 
       <div className="max-w-2xl mx-auto px-4 pt-4 space-y-3.5">
+        {hasStockIssues && (
+          <div className="p-3.5 bg-rose-950/80 border border-rose-500/60 rounded-xl flex items-center justify-between gap-3 text-rose-100 text-xs font-medium">
+            <span>{stockIssues[0].message}</span>
+            <button
+              onClick={() => navigate('/cart')}
+              className="px-3 py-1.5 rounded-lg bg-[#E3C070] text-[#0A1326] font-bold shrink-0"
+            >
+              Update Bag
+            </button>
+          </div>
+        )}
+
         {errorMessage && (
-          <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between gap-3 text-red-700 text-xs font-medium">
+          <div className="p-3.5 bg-rose-950/70 border border-rose-500/50 rounded-xl flex items-center justify-between gap-3 text-rose-200 text-xs font-medium">
             <span>{errorMessage}</span>
             <button
               onClick={() => setErrorMessage('')}
-              className="text-red-500 hover:text-red-800 shrink-0"
+              className="text-rose-300 hover:text-white shrink-0"
               aria-label="Dismiss error"
             >
               <FiX className="text-base" />
@@ -271,24 +303,24 @@ const CheckoutPage = () => {
         )}
 
         {/* Step 1: Delivery Address */}
-        <section className="bg-white border border-neutral-200/80 rounded-xl p-5">
+        <section className="gold-card rounded-2xl p-5">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-2.5">
               <span
-                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold ${
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
                   step > 1
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-neutral-900 text-white'
+                    ? 'bg-emerald-500 text-[#0A1326]'
+                    : 'bg-[#E3C070] text-[#0A1326]'
                 }`}
               >
                 {step > 1 ? <FiCheck className="text-xs" /> : '1'}
               </span>
-              <h2 className="text-sm font-semibold text-neutral-900">Delivery Address</h2>
+              <h2 className="text-sm font-bold text-[#F3D998]">Delivery Address</h2>
             </div>
             {step > 1 && (
               <button
                 onClick={() => setStep(1)}
-                className="text-xs font-medium text-neutral-600 hover:text-neutral-950 underline underline-offset-2"
+                className="text-xs font-semibold text-[#E3C070] hover:text-[#F3D998] underline underline-offset-2"
               >
                 Change
               </button>
@@ -299,7 +331,7 @@ const CheckoutPage = () => {
             <div className="space-y-3 mt-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1">
+                  <label className="block text-xs font-medium text-[#C8AD72] mb-1">
                     Full Name
                   </label>
                   <input
@@ -311,7 +343,7 @@ const CheckoutPage = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1">
+                  <label className="block text-xs font-medium text-[#C8AD72] mb-1">
                     Phone Number
                   </label>
                   <input
@@ -325,7 +357,7 @@ const CheckoutPage = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-600 mb-1">
+                <label className="block text-xs font-medium text-[#C8AD72] mb-1">
                   Street Address
                 </label>
                 <textarea
@@ -340,7 +372,7 @@ const CheckoutPage = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1">
+                  <label className="block text-xs font-medium text-[#C8AD72] mb-1">
                     City / Town
                   </label>
                   <input
@@ -352,7 +384,7 @@ const CheckoutPage = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1">State</label>
+                  <label className="block text-xs font-medium text-[#C8AD72] mb-1">State</label>
                   <input
                     name="state"
                     value={formData.state}
@@ -365,7 +397,7 @@ const CheckoutPage = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1">Pincode</label>
+                  <label className="block text-xs font-medium text-[#C8AD72] mb-1">Pincode</label>
                   <input
                     name="pincode"
                     value={formData.pincode}
@@ -375,7 +407,7 @@ const CheckoutPage = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1">
+                  <label className="block text-xs font-medium text-[#C8AD72] mb-1">
                     Landmark
                   </label>
                   <input
@@ -398,14 +430,14 @@ const CheckoutPage = () => {
                   updateProfile(formData);
                   setStep(2);
                 }}
-                className="w-full bg-neutral-900 hover:bg-neutral-800 text-white font-medium py-3 rounded-lg text-sm transition-colors mt-1"
+                className="w-full gold-btn font-bold py-3 rounded-xl text-sm transition-all mt-1"
               >
                 Deliver to This Address
               </button>
             </div>
           ) : (
-            <div className="mt-3 pl-8 text-xs text-neutral-600 space-y-0.5">
-              <p className="text-sm font-semibold text-neutral-900">{formData.name}</p>
+            <div className="mt-3 pl-8 text-xs text-[#C8D0E0] space-y-0.5">
+              <p className="text-sm font-bold text-[#F6F2E9]">{formData.name}</p>
               <p>
                 {formData.address}
                 {formData.city ? `, ${formData.city}` : ''}
@@ -413,29 +445,29 @@ const CheckoutPage = () => {
                 {formData.landmark ? `, ${formData.landmark}` : ''}
                 {formData.pincode ? ` - ${formData.pincode}` : ''}
               </p>
-              <p className="text-neutral-800 font-medium pt-0.5">{formData.phone}</p>
+              <p className="text-[#E3C070] font-semibold pt-0.5">{formData.phone}</p>
             </div>
           )}
         </section>
 
         {/* Step 2: Order Summary */}
-        <section className="bg-white border border-neutral-200/80 rounded-xl p-5">
+        <section className="gold-card rounded-2xl p-5">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-2.5">
               <span
-                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold ${
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
                   step > 2
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-emerald-500 text-[#0A1326]'
                     : step === 2
-                      ? 'bg-neutral-900 text-white'
-                      : 'bg-neutral-100 text-neutral-400'
+                      ? 'bg-[#E3C070] text-[#0A1326]'
+                      : 'bg-[#1A2B4C] text-[#7B8AA8]'
                 }`}
               >
                 {step > 2 ? <FiCheck className="text-xs" /> : '2'}
               </span>
               <h2
-                className={`text-sm font-semibold ${
-                  step >= 2 ? 'text-neutral-900' : 'text-neutral-400'
+                className={`text-sm font-bold ${
+                  step >= 2 ? 'text-[#F3D998]' : 'text-[#7B8AA8]'
                 }`}
               >
                 Order Summary ({cart.length})
@@ -444,7 +476,7 @@ const CheckoutPage = () => {
             {step > 2 && (
               <button
                 onClick={() => setStep(2)}
-                className="text-xs font-medium text-neutral-600 hover:text-neutral-950 underline underline-offset-2"
+                className="text-xs font-semibold text-[#E3C070] hover:text-[#F3D998] underline underline-offset-2"
               >
                 View
               </button>
@@ -453,10 +485,10 @@ const CheckoutPage = () => {
 
           {step === 2 && (
             <div className="mt-4 space-y-4">
-              <div className="divide-y divide-neutral-100">
+              <div className="divide-y divide-[#D4AF63]/15">
                 {cart.map((item, idx) => (
                   <div key={idx} className="flex gap-3.5 py-3 first:pt-0">
-                    <div className="w-16 h-20 rounded-md bg-neutral-100 overflow-hidden shrink-0">
+                    <div className="w-16 h-20 rounded-lg bg-[#0D1830] border border-[#D4AF63]/25 overflow-hidden shrink-0">
                       <MediaImage
                         src={item.thumbnailUrl || item.image}
                         mediaId={Array.isArray(item.mediaIds) ? item.mediaIds[0] : null}
@@ -465,13 +497,13 @@ const CheckoutPage = () => {
                       />
                     </div>
                     <div className="flex-grow min-w-0">
-                      <h3 className="text-sm font-medium text-neutral-900 line-clamp-2">
+                      <h3 className="text-sm font-semibold text-[#F6F2E9] line-clamp-2">
                         {item.name}
                       </h3>
-                      <p className="text-xs text-neutral-500 mt-0.5">
+                      <p className="text-xs text-[#9FAAC0] mt-0.5">
                         Size: {item.selectedSize || 'M'} · Qty: {item.quantity || 1}
                       </p>
-                      <p className="text-sm font-semibold text-neutral-950 mt-1.5">₹{item.price}</p>
+                      <p className="text-sm font-bold text-[#E3C070] mt-1.5">₹{item.price}</p>
                     </div>
                   </div>
                 ))}
@@ -479,7 +511,7 @@ const CheckoutPage = () => {
 
               <button
                 onClick={() => setStep(3)}
-                className="w-full bg-neutral-900 hover:bg-neutral-800 text-white font-medium py-3 rounded-lg text-sm transition-colors"
+                className="w-full gold-btn font-bold py-3 rounded-xl text-sm transition-all"
               >
                 Continue to Payment
               </button>
@@ -488,18 +520,18 @@ const CheckoutPage = () => {
         </section>
 
         {/* Step 3: Payment */}
-        <section className="bg-white border border-neutral-200/80 rounded-xl p-5">
+        <section className="gold-card rounded-2xl p-5">
           <div className="flex items-center gap-2.5">
             <span
-              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold ${
-                step === 3 ? 'bg-neutral-900 text-white' : 'bg-neutral-100 text-neutral-400'
+              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                step === 3 ? 'bg-[#E3C070] text-[#0A1326]' : 'bg-[#1A2B4C] text-[#7B8AA8]'
               }`}
             >
               3
             </span>
             <h2
-              className={`text-sm font-semibold ${
-                step === 3 ? 'text-neutral-900' : 'text-neutral-400'
+              className={`text-sm font-bold ${
+                step === 3 ? 'text-[#F3D998]' : 'text-[#7B8AA8]'
               }`}
             >
               Payment
@@ -508,13 +540,13 @@ const CheckoutPage = () => {
 
           {step === 3 && (
             <div className="mt-4 space-y-3.5">
-              <div className="flex items-center gap-3.5 p-3.5 border border-neutral-900 bg-neutral-50/70 rounded-lg">
-                <div className="w-4 h-4 rounded-full border-[5px] border-neutral-900 shrink-0" />
+              <div className="flex items-center gap-3.5 p-3.5 border border-[#E3C070]/70 bg-[#0B152B] rounded-xl">
+                <div className="w-4 h-4 rounded-full border-[5px] border-[#E3C070] shrink-0" />
                 <div className="flex-grow min-w-0">
-                  <p className="text-sm font-medium text-neutral-900">
+                  <p className="text-sm font-semibold text-[#F6F2E9]">
                     UPI / Cards / Netbanking
                   </p>
-                  <p className="text-xs text-neutral-500 mt-0.5">
+                  <p className="text-xs text-[#9FAAC0] mt-0.5">
                     PhonePe, Google Pay, BHIM UPI (mrdharun200@okaxis)
                   </p>
                 </div>
@@ -522,38 +554,38 @@ const CheckoutPage = () => {
 
               {/* Mandatory Terms & Conditions Banner */}
               {acceptedTerms ? (
-                <div className="p-3.5 rounded-lg border border-emerald-200 bg-emerald-50/60 flex items-center justify-between gap-3">
+                <div className="p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-950/50 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <FiCheck className="text-emerald-700 text-base shrink-0" />
+                    <FiCheck className="text-emerald-400 text-base shrink-0" />
                     <div>
-                      <p className="text-xs font-semibold text-emerald-900">
+                      <p className="text-xs font-semibold text-emerald-300">
                         Terms & Conditions Accepted
                       </p>
-                      <p className="text-[11px] text-emerald-700">Ready to complete payment.</p>
+                      <p className="text-[11px] text-emerald-400/80">Ready to complete payment.</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => navigate('/terms?from=checkout')}
-                    className="text-xs font-medium text-emerald-800 underline underline-offset-2 shrink-0"
+                    className="text-xs font-semibold text-emerald-300 underline underline-offset-2 shrink-0"
                   >
                     Review
                   </button>
                 </div>
               ) : (
-                <div className="p-3.5 rounded-lg border border-neutral-200 bg-neutral-50 space-y-1.5">
-                  <div className="flex items-center gap-2 text-neutral-900">
+                <div className="p-3.5 rounded-xl border border-[#D4AF63]/35 bg-[#0B152B]/80 space-y-1.5">
+                  <div className="flex items-center gap-2 text-[#F3D998]">
                     <FiFileText className="text-sm shrink-0" />
                     <p className="text-xs font-semibold">Review Store Policy Before Paying</p>
                   </div>
-                  <p className="text-xs text-neutral-600 leading-relaxed">
+                  <p className="text-xs text-[#9FAAC0] leading-relaxed">
                     Please review and accept our store terms & exchange policy before placing your
                     order.
                   </p>
                   <button
                     type="button"
                     onClick={() => navigate('/terms?from=checkout&autoPay=true')}
-                    className="text-xs font-semibold text-neutral-900 underline underline-offset-2 pt-0.5 inline-block"
+                    className="text-xs font-bold text-[#E3C070] underline underline-offset-2 pt-0.5 inline-block"
                   >
                     Read Terms & Conditions →
                   </button>
@@ -561,15 +593,17 @@ const CheckoutPage = () => {
               )}
 
               <button
-                disabled={isProcessing}
+                disabled={isProcessing || hasStockIssues}
                 onClick={handlePayment}
-                className={`w-full text-white font-medium py-3.5 rounded-lg text-sm flex items-center justify-center gap-2 transition-colors ${
-                  isProcessing
-                    ? 'bg-neutral-500 cursor-not-allowed'
-                    : 'bg-neutral-900 hover:bg-neutral-800'
+                className={`w-full font-bold py-3.5 rounded-xl text-sm flex items-center justify-center gap-2 transition-all ${
+                  isProcessing || hasStockIssues
+                    ? 'bg-[#1C2E52] text-[#9FAAC0] cursor-not-allowed'
+                    : 'gold-btn'
                 }`}
               >
-                {isProcessing ? (
+                {hasStockIssues ? (
+                  'Item Out of Stock — Update Bag'
+                ) : isProcessing ? (
                   <>
                     <FiLoader className="animate-spin text-base" />
                     <span>Initializing Payment...</span>
@@ -585,56 +619,56 @@ const CheckoutPage = () => {
         </section>
 
         {/* Price Details */}
-        <section className="bg-white border border-neutral-200/80 rounded-xl p-5">
-          <h2 className="text-sm font-semibold text-neutral-900 mb-3">Price Details</h2>
+        <section className="gold-card rounded-2xl p-5">
+          <h2 className="text-sm font-bold text-[#F3D998] mb-3">Price Details</h2>
           <div className="space-y-2 text-sm">
-            <div className="flex justify-between text-neutral-600">
+            <div className="flex justify-between text-[#9FAAC0]">
               <span>Price ({cart.length} items)</span>
-              <span className="text-neutral-900 font-medium">₹{itemTotal + savings}</span>
+              <span className="text-[#F6F2E9] font-semibold">₹{itemTotal + savings}</span>
             </div>
             {savings > 0 && (
-              <div className="flex justify-between text-emerald-700">
+              <div className="flex justify-between text-emerald-400">
                 <span>Combo savings</span>
-                <span className="font-medium">- ₹{savings}</span>
+                <span className="font-semibold">- ₹{savings}</span>
               </div>
             )}
-            <div className="flex justify-between text-neutral-600">
+            <div className="flex justify-between text-[#9FAAC0]">
               <span>Delivery</span>
               <span
                 className={
-                  shipping === 0 ? 'text-emerald-700 font-medium' : 'text-neutral-900 font-medium'
+                  shipping === 0 ? 'text-emerald-400 font-semibold' : 'text-[#F6F2E9] font-semibold'
                 }
               >
                 {shipping === 0 ? 'Free' : `₹${shipping}`}
               </span>
             </div>
-            <div className="flex justify-between border-t border-neutral-100 pt-2.5 mt-2.5">
-              <span className="font-semibold text-neutral-950">Total Payable</span>
-              <span className="font-semibold text-neutral-950">₹{totalAmount}</span>
+            <div className="flex justify-between border-t border-[#D4AF63]/25 pt-2.5 mt-2.5">
+              <span className="font-bold text-[#F6F2E9]">Total Payable</span>
+              <span className="font-bold text-[#E3C070]">₹{totalAmount}</span>
             </div>
             {comboDetails && (
-              <p className="text-xs text-emerald-700 pt-1">
+              <p className="text-xs text-emerald-400 pt-1">
                 Combo offer applied ({comboDetails.sets} bundle · {comboDetails.totalItems} items)
               </p>
             )}
           </div>
         </section>
 
-        <div className="flex items-center justify-center gap-1.5 text-neutral-400 text-xs py-2">
-          <FiShield className="text-sm" />
+        <div className="flex items-center justify-center gap-1.5 text-[#9FAAC0] text-xs py-2">
+          <FiShield className="text-sm text-[#E3C070]" />
           <span>Encrypted payments · 100% authentic products</span>
         </div>
       </div>
 
       {/* Payment Verification Overlay */}
       {isVerifying && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-6">
-          <div className="bg-white p-7 rounded-xl max-w-sm w-full text-center border border-neutral-200">
-            <div className="w-10 h-10 border-2 border-neutral-900 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-            <h2 className="text-base font-semibold text-neutral-950 mb-1.5">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-6">
+          <div className="gold-card p-7 rounded-2xl max-w-sm w-full text-center">
+            <div className="w-10 h-10 border-2 border-[#E3C070] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <h2 className="text-base font-bold text-[#F3D998] mb-1.5">
               Verifying Your Payment
             </h2>
-            <p className="text-xs text-neutral-500 leading-relaxed">
+            <p className="text-xs text-[#9FAAC0] leading-relaxed">
               Confirming payment with the gateway. Please do not close or refresh this page.
             </p>
           </div>

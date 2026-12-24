@@ -488,26 +488,26 @@ const AdminMediaPage = () => {
     mediaFilter === 'all' ? mediaList : mediaList.filter((m) => m.mediaType === mediaFilter);
 
   const inputClass =
-    'mt-1 w-full px-3.5 py-2.5 rounded-lg border border-neutral-200 bg-white text-sm text-neutral-900 outline-none focus:border-neutral-900 transition-colors';
+    'mt-1 w-full px-3.5 py-2.5 rounded-lg border border-[#D4AF63]/35 bg-[#0B152B] text-sm text-[#F6F2E9] placeholder-[#7B8AA8] outline-none focus:border-[#E3C070] transition-colors';
 
   // Admin Login Gate
   if (!token) {
     return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-5">
-        <div className="w-full max-w-sm bg-white border border-neutral-200 rounded-xl p-6">
+      <div className="min-h-screen bg-transparent flex items-center justify-center p-5 text-[#F6F2E9]">
+        <div className="w-full max-w-sm gold-card rounded-2xl p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-lg bg-neutral-900 text-white flex items-center justify-center">
+            <div className="w-10 h-10 rounded-lg gold-btn flex items-center justify-center">
               <FiLock className="text-lg" />
             </div>
             <div>
-              <h1 className="text-base font-semibold text-neutral-950">Admin Dashboard</h1>
-              <p className="text-xs text-neutral-500">Google Drive Media & Products</p>
+              <h1 className="text-base font-bold gold-text">Admin Dashboard</h1>
+              <p className="text-xs text-[#9FAAC0]">Google Drive Media & Products</p>
             </div>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-neutral-700 mb-1">
+              <label className="block text-xs font-medium text-[#C8AD72] mb-1">
                 Admin API Key
               </label>
               <input
@@ -521,7 +521,7 @@ const AdminMediaPage = () => {
             </div>
 
             {authError && (
-              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+              <div className="p-3 rounded-lg bg-rose-950/70 border border-rose-500/45 text-rose-200 text-xs flex items-center gap-2">
                 <FiAlertCircle className="shrink-0 text-sm" />
                 <span>{authError}</span>
               </div>
@@ -530,7 +530,7 @@ const AdminMediaPage = () => {
             <button
               type="submit"
               disabled={authLoading}
-              className="w-full py-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white font-medium text-sm transition-colors disabled:opacity-60"
+              className="w-full py-3 rounded-xl gold-btn font-bold text-sm transition-all disabled:opacity-60"
             >
               {authLoading ? 'Signing in...' : 'Sign In'}
             </button>
@@ -538,7 +538,7 @@ const AdminMediaPage = () => {
 
           <button
             onClick={() => navigate('/products')}
-            className="mt-4 w-full text-xs font-medium text-neutral-500 hover:text-neutral-900 transition-colors"
+            className="mt-4 w-full text-xs font-medium text-[#C8AD72] hover:text-[#F3D998] transition-colors"
           >
             ← Back to Storefront
           </button>
@@ -548,20 +548,20 @@ const AdminMediaPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 pb-16">
+    <div className="min-h-screen bg-transparent pb-16 text-[#F6F2E9]">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200/80 px-4 sm:px-6">
+      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => navigate('/products')}
-              className="w-9 h-9 -ml-1.5 rounded-lg hover:bg-neutral-100 text-neutral-800 flex items-center justify-center transition-colors shrink-0"
+              className="w-9 h-9 -ml-1.5 rounded-lg hover:bg-[#142342] text-[#E3C070] flex items-center justify-center transition-colors shrink-0"
               title="Back to Store"
             >
               <FiChevronLeft className="text-xl" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-semibold text-neutral-950 truncate">
+              <h1 className="text-sm sm:text-base font-bold gold-text truncate">
                 Admin Dashboard
               </h1>
             </div>
@@ -570,10 +570,10 @@ const AdminMediaPage = () => {
           <div className="flex items-center gap-2.5 shrink-0">
             {storageStatus && (
               <div
-                className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 border ${
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border ${
                   storageStatus.configured
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                    ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40'
+                    : 'bg-amber-950/70 text-amber-300 border-amber-500/40'
                 }`}
               >
                 <FiHardDrive className="text-xs" />
@@ -586,7 +586,7 @@ const AdminMediaPage = () => {
 
             <button
               onClick={handleLogout}
-              className="px-3 py-1.5 rounded-lg border border-neutral-200 hover:border-neutral-400 text-neutral-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-lg border border-[#D4AF63]/45 hover:border-[#E3C070] text-[#F3D998] text-xs font-semibold flex items-center gap-1.5 transition-colors"
             >
               <FiLogOut className="text-xs" />
               <span>Logout</span>
@@ -597,14 +597,14 @@ const AdminMediaPage = () => {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
         {isUploading && (
-          <div className="p-4 rounded-xl bg-white border border-neutral-200 space-y-2">
-            <div className="flex justify-between text-xs font-medium text-neutral-800">
+          <div className="p-4 rounded-xl gold-card space-y-2">
+            <div className="flex justify-between text-xs font-semibold text-[#F3D998]">
               <span>Uploading to Google Drive...</span>
               <span>{uploadProgress}%</span>
             </div>
-            <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden">
+            <div className="w-full h-1.5 bg-[#1C2E52] rounded-full overflow-hidden">
               <div
-                className="h-full bg-neutral-900 rounded-full transition-all duration-200"
+                className="h-full bg-gradient-to-r from-[#C89F49] to-[#F3D998] rounded-full transition-all duration-200"
                 style={{ width: `${uploadProgress}%` }}
               />
             </div>
@@ -612,42 +612,42 @@ const AdminMediaPage = () => {
         )}
 
         {statusMessage && (
-          <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+          <div className="p-3.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 text-xs font-medium flex items-center gap-2">
             <FiCheckCircle className="text-base shrink-0" />
             <span>{statusMessage}</span>
           </div>
         )}
 
         {errorMessage && (
-          <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center justify-between gap-2">
+          <div className="p-3.5 rounded-xl bg-rose-950/70 border border-rose-500/45 text-rose-200 text-xs font-medium flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <FiAlertCircle className="text-base shrink-0" />
               <span>{errorMessage}</span>
             </div>
-            <button onClick={() => setErrorMessage('')} className="text-red-500 hover:text-red-700">
+            <button onClick={() => setErrorMessage('')} className="text-rose-300 hover:text-white">
               <FiX />
             </button>
           </div>
         )}
 
         {/* Tabs */}
-        <div className="inline-flex gap-1 bg-white p-1 rounded-lg border border-neutral-200">
+        <div className="inline-flex gap-1 bg-[#0D1830] p-1 rounded-xl border border-[#D4AF63]/35">
           <button
             onClick={() => setActiveTab('products')}
-            className={`px-4 py-2 rounded-md text-xs font-medium transition-colors ${
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'products'
-                ? 'bg-neutral-900 text-white'
-                : 'text-neutral-600 hover:text-neutral-900'
+                ? 'gold-btn'
+                : 'text-[#C8AD72] hover:text-[#F6F2E9]'
             }`}
           >
             Products ({products.length})
           </button>
           <button
             onClick={() => setActiveTab('media')}
-            className={`px-4 py-2 rounded-md text-xs font-medium transition-colors ${
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'media'
-                ? 'bg-neutral-900 text-white'
-                : 'text-neutral-600 hover:text-neutral-900'
+                ? 'gold-btn'
+                : 'text-[#C8AD72] hover:text-[#F6F2E9]'
             }`}
           >
             Media Library ({mediaList.length})
@@ -659,17 +659,17 @@ const AdminMediaPage = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <form
               onSubmit={handleSaveProduct}
-              className="lg:col-span-5 bg-white border border-neutral-200/80 rounded-xl p-5 space-y-4 h-fit"
+              className="lg:col-span-5 gold-card rounded-2xl p-5 space-y-4 h-fit"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-neutral-950">
+                <h2 className="text-sm font-bold text-[#F3D998]">
                   {editingProductId ? 'Edit Product' : 'Add Product'}
                 </h2>
                 {editingProductId && (
                   <button
                     type="button"
                     onClick={resetProductForm}
-                    className="text-xs font-medium text-neutral-500 hover:text-red-600"
+                    className="text-xs font-medium text-[#C8AD72] hover:text-rose-400"
                   >
                     Cancel
                   </button>
@@ -678,7 +678,7 @@ const AdminMediaPage = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label className="text-xs font-medium text-neutral-600">Product Name</label>
+                  <label className="text-xs font-medium text-[#C8AD72]">Product Name</label>
                   <input
                     required
                     value={prodForm.name}
@@ -688,7 +688,7 @@ const AdminMediaPage = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-neutral-600">Price (₹)</label>
+                  <label className="text-xs font-medium text-[#C8AD72]">Price (₹)</label>
                   <input
                     required
                     type="number"
@@ -699,7 +699,7 @@ const AdminMediaPage = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-neutral-600">Original MRP (₹)</label>
+                  <label className="text-xs font-medium text-[#C8AD72]">Original MRP (₹)</label>
                   <input
                     type="number"
                     value={prodForm.originalPrice}
@@ -709,7 +709,7 @@ const AdminMediaPage = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-neutral-600">Category</label>
+                  <label className="text-xs font-medium text-[#C8AD72]">Category</label>
                   <select
                     value={prodForm.category}
                     onChange={(e) => setProdForm({ ...prodForm, category: e.target.value })}
@@ -728,7 +728,7 @@ const AdminMediaPage = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-neutral-600">Sizes (Size:Stock)</label>
+                  <label className="text-xs font-medium text-[#C8AD72]">Sizes (Size:Stock)</label>
                   <input
                     value={prodForm.sizesText}
                     onChange={(e) => setProdForm({ ...prodForm, sizesText: e.target.value })}
@@ -737,7 +737,7 @@ const AdminMediaPage = () => {
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="text-xs font-medium text-neutral-600">Description</label>
+                  <label className="text-xs font-medium text-[#C8AD72]">Description</label>
                   <textarea
                     required
                     rows={3}
@@ -750,13 +750,13 @@ const AdminMediaPage = () => {
               </div>
 
               {/* Multi-Image Upload */}
-              <div className="pt-3 border-t border-neutral-100 space-y-2.5">
+              <div className="pt-3 border-t border-[#D4AF63]/20 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-neutral-900 flex items-center gap-1.5">
-                    <FiImage className="text-neutral-600" />
+                  <span className="text-xs font-semibold text-[#F3D998] flex items-center gap-1.5">
+                    <FiImage className="text-[#E3C070]" />
                     Product Images ({prodUploadedImages.length})
                   </span>
-                  <label className="px-3 py-1.5 rounded-lg border border-neutral-200 hover:border-neutral-900 text-neutral-800 text-xs font-medium cursor-pointer flex items-center gap-1 transition-colors">
+                  <label className="px-3 py-1.5 rounded-lg border border-[#D4AF63]/50 hover:border-[#E3C070] text-[#F3D998] text-xs font-semibold cursor-pointer flex items-center gap-1 transition-colors">
                     <FiPlus />
                     <span>Upload</span>
                     <input
@@ -775,7 +775,7 @@ const AdminMediaPage = () => {
                     {prodUploadedImages.map((img, idx) => (
                       <div
                         key={img._id || idx}
-                        className="relative rounded-lg border border-neutral-200 bg-neutral-50 overflow-hidden"
+                        className="relative rounded-lg border border-[#D4AF63]/35 bg-[#0B152B] overflow-hidden"
                       >
                         <MediaImage
                           src={img.thumbnailUrl || img.mediaUrl}
@@ -783,14 +783,14 @@ const AdminMediaPage = () => {
                           alt={img.fileName}
                           className="w-full h-24 object-cover"
                         />
-                        <div className="p-1.5 bg-white text-[10px] text-neutral-500 truncate">
+                        <div className="p-1.5 bg-[#0B152B] text-[10px] text-[#9FAAC0] truncate">
                           {formatBytes(img.fileSize)}
                         </div>
                         <div className="absolute top-1 right-1 flex gap-1">
                           {img._id && (
                             <label
                               title="Replace Image"
-                              className="w-6 h-6 rounded-full bg-white/95 text-neutral-800 flex items-center justify-center cursor-pointer border border-neutral-200"
+                              className="w-6 h-6 rounded-full bg-[#0A1326]/90 text-[#E3C070] flex items-center justify-center cursor-pointer border border-[#D4AF63]/60"
                             >
                               <FiRefreshCw className="text-[10px]" />
                               <input
@@ -809,7 +809,7 @@ const AdminMediaPage = () => {
                                 ? handleDeleteMedia(img._id)
                                 : setProdUploadedImages((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="w-6 h-6 rounded-full bg-white/95 text-red-600 flex items-center justify-center border border-neutral-200"
+                            className="w-6 h-6 rounded-full bg-[#0A1326]/90 text-rose-400 flex items-center justify-center border border-[#D4AF63]/60"
                           >
                             <FiTrash2 className="text-[10px]" />
                           </button>
@@ -821,13 +821,13 @@ const AdminMediaPage = () => {
               </div>
 
               {/* Product Video Upload */}
-              <div className="pt-3 border-t border-neutral-100 space-y-2.5">
+              <div className="pt-3 border-t border-[#D4AF63]/20 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-neutral-900 flex items-center gap-1.5">
-                    <FiVideo className="text-neutral-600" />
+                  <span className="text-xs font-semibold text-[#F3D998] flex items-center gap-1.5">
+                    <FiVideo className="text-[#E3C070]" />
                     Product Video (Optional)
                   </span>
-                  <label className="px-3 py-1.5 rounded-lg border border-neutral-200 hover:border-neutral-900 text-neutral-800 text-xs font-medium cursor-pointer flex items-center gap-1 transition-colors">
+                  <label className="px-3 py-1.5 rounded-lg border border-[#D4AF63]/50 hover:border-[#E3C070] text-[#F3D998] text-xs font-semibold cursor-pointer flex items-center gap-1 transition-colors">
                     <FiUploadCloud />
                     <span>{prodUploadedVideo ? 'Replace' : 'Upload'}</span>
                     <input
@@ -841,13 +841,13 @@ const AdminMediaPage = () => {
                 </div>
 
                 {prodUploadedVideo && (
-                  <div className="rounded-lg border border-neutral-200 bg-black overflow-hidden">
+                  <div className="rounded-lg border border-[#D4AF63]/35 bg-black overflow-hidden">
                     <video
                       src={normalizeMediaUrl(prodUploadedVideo.mediaUrl)}
                       controls
                       className="w-full max-h-40"
                     />
-                    <div className="px-3 py-2 bg-white flex items-center justify-between text-xs text-neutral-600">
+                    <div className="px-3 py-2 bg-[#0B152B] flex items-center justify-between text-xs text-[#C8D0E0]">
                       <span className="truncate">
                         {prodUploadedVideo.fileName} · {formatBytes(prodUploadedVideo.fileSize)}
                       </span>
@@ -858,7 +858,7 @@ const AdminMediaPage = () => {
                             ? handleDeleteMedia(prodUploadedVideo._id)
                             : setProdUploadedVideo(null)
                         }
-                        className="text-red-600 font-medium hover:underline"
+                        className="text-rose-400 font-semibold hover:underline"
                       >
                         Remove
                       </button>
@@ -870,7 +870,7 @@ const AdminMediaPage = () => {
               <button
                 type="submit"
                 disabled={isUploading}
-                className="w-full py-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white font-medium text-sm transition-colors disabled:opacity-60"
+                className="w-full py-3 rounded-xl gold-btn font-bold text-sm transition-all disabled:opacity-60"
               >
                 {editingProductId ? 'Save Changes' : 'Publish Product'}
               </button>
@@ -878,9 +878,9 @@ const AdminMediaPage = () => {
 
             {/* Existing Products Grid */}
             <div className="lg:col-span-7 space-y-3.5">
-              <h2 className="text-sm font-semibold text-neutral-950">Store Products</h2>
+              <h2 className="text-sm font-bold text-[#F3D998]">Store Products</h2>
               {products.length === 0 ? (
-                <div className="p-10 text-center bg-white rounded-xl border border-neutral-200 text-neutral-500 text-sm">
+                <div className="p-10 text-center gold-card rounded-2xl text-[#9FAAC0] text-sm">
                   No products yet. Upload product images and publish your first product.
                 </div>
               ) : (
@@ -888,40 +888,40 @@ const AdminMediaPage = () => {
                   {products.map((p) => (
                     <div
                       key={p._id}
-                      className="bg-white border border-neutral-200/80 rounded-xl p-3 flex gap-3"
+                      className="gold-card rounded-2xl p-3 flex gap-3"
                     >
                       <MediaImage
                         src={p.thumbnailUrl || p.image}
                         mediaId={Array.isArray(p.mediaIds) ? p.mediaIds[0] : null}
                         alt={p.name}
-                        className="w-20 h-24 rounded-lg object-cover shrink-0 bg-neutral-100"
+                        className="w-20 h-24 rounded-xl object-cover shrink-0 bg-[#0D1830]"
                       />
                       <div className="flex-1 min-w-0 flex flex-col justify-between">
                         <div>
-                          <span className="text-[11px] text-neutral-400">{p.category}</span>
-                          <h3 className="text-sm font-medium text-neutral-950 truncate">{p.name}</h3>
-                          <p className="text-xs font-semibold text-neutral-900 mt-0.5">
+                          <span className="text-[11px] text-[#9FAAC0]">{p.category}</span>
+                          <h3 className="text-sm font-semibold text-[#F6F2E9] truncate">{p.name}</h3>
+                          <p className="text-xs font-bold text-[#E3C070] mt-0.5">
                             ₹{p.price}
                             {p.video && (
-                              <span className="ml-1.5 text-[10px] font-medium text-neutral-600 bg-neutral-100 px-1.5 py-0.5 rounded">
+                              <span className="ml-1.5 text-[10px] font-semibold text-[#F3D998] bg-[#162647] border border-[#D4AF63]/35 px-1.5 py-0.5 rounded">
                                 Video
                               </span>
                             )}
                           </p>
-                          <p className="text-[11px] text-neutral-400 mt-1">
+                          <p className="text-[11px] text-[#8E9BB5] mt-1">
                             {(p.images || []).length} image(s)
                           </p>
                         </div>
                         <div className="flex gap-2 mt-2">
                           <button
                             onClick={() => handleEditProduct(p)}
-                            className="px-2.5 py-1 rounded-md border border-neutral-200 hover:border-neutral-900 text-neutral-800 text-xs font-medium flex items-center gap-1 transition-colors"
+                            className="px-2.5 py-1 rounded-md border border-[#D4AF63]/45 hover:border-[#E3C070] text-[#F3D998] text-xs font-semibold flex items-center gap-1 transition-colors"
                           >
                             <FiEdit2 className="text-[11px]" /> Edit
                           </button>
                           <button
                             onClick={() => handleDeleteProduct(p._id)}
-                            className="px-2.5 py-1 rounded-md border border-neutral-200 hover:border-red-300 text-red-600 text-xs font-medium flex items-center gap-1 transition-colors"
+                            className="px-2.5 py-1 rounded-md border border-rose-500/40 hover:border-rose-400 text-rose-400 text-xs font-semibold flex items-center gap-1 transition-colors"
                           >
                             <FiTrash2 className="text-[11px]" /> Delete
                           </button>
@@ -940,12 +940,12 @@ const AdminMediaPage = () => {
           <div className="space-y-5">
             <form
               onSubmit={handleLibraryUpload}
-              className="bg-white border border-neutral-200/80 rounded-xl p-5 space-y-4"
+              className="gold-card rounded-2xl p-5 space-y-4"
             >
-              <h2 className="text-sm font-semibold text-neutral-950">Upload to Google Drive</h2>
+              <h2 className="text-sm font-bold text-[#F3D998]">Upload to Google Drive</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-xs font-medium text-neutral-600">Folder / Type</label>
+                  <label className="text-xs font-medium text-[#C8AD72]">Folder / Type</label>
                   <select
                     value={selectedMediaType}
                     onChange={(e) => setSelectedMediaType(e.target.value)}
@@ -961,7 +961,7 @@ const AdminMediaPage = () => {
 
                 {selectedMediaType === 'product' && (
                   <div>
-                    <label className="text-xs font-medium text-neutral-600">Subfolder</label>
+                    <label className="text-xs font-medium text-[#C8AD72]">Subfolder</label>
                     <select
                       value={selectedMediaCategory}
                       onChange={(e) => setSelectedMediaCategory(e.target.value)}
@@ -976,14 +976,14 @@ const AdminMediaPage = () => {
 
                 {selectedMediaType === 'banner' && (
                   <div>
-                    <label className="text-xs font-medium text-neutral-600">Banner Label</label>
+                    <label className="text-xs font-medium text-[#C8AD72]">Banner Label</label>
                     <input
                       value={bannerTitle}
                       onChange={(e) => setBannerTitle(e.target.value)}
                       placeholder="e.g. New Season Drop"
                       className={inputClass}
                     />
-                    <label className="mt-2 flex items-center gap-2 text-xs text-neutral-600">
+                    <label className="mt-2 flex items-center gap-2 text-xs text-[#C8D0E0]">
                       <input
                         type="checkbox"
                         checked={autoCreateBanner}
@@ -995,7 +995,7 @@ const AdminMediaPage = () => {
                 )}
 
                 <div>
-                  <label className="text-xs font-medium text-neutral-600">Select Files</label>
+                  <label className="text-xs font-medium text-[#C8AD72]">Select Files</label>
                   <input
                     type="file"
                     multiple
@@ -1005,7 +1005,7 @@ const AdminMediaPage = () => {
                         : 'image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm'
                     }
                     onChange={(e) => setSelectedFiles(Array.from(e.target.files || []))}
-                    className="mt-1 w-full text-xs text-neutral-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-neutral-200 file:bg-neutral-50 file:text-neutral-800 file:font-medium"
+                    className="mt-1 w-full text-xs text-[#C8D0E0] file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-[#D4AF63]/45 file:bg-[#0B152B] file:text-[#F3D998] file:font-semibold"
                   />
                 </div>
               </div>
@@ -1015,7 +1015,7 @@ const AdminMediaPage = () => {
                   {selectedFiles.map((f, i) => (
                     <span
                       key={i}
-                      className="text-xs bg-neutral-100 text-neutral-800 px-2.5 py-1 rounded-md"
+                      className="text-xs bg-[#0B152B] border border-[#D4AF63]/30 text-[#F3D998] px-2.5 py-1 rounded-md"
                     >
                       {f.name} ({formatBytes(f.size)})
                     </span>
@@ -1026,7 +1026,7 @@ const AdminMediaPage = () => {
               <button
                 type="submit"
                 disabled={isUploading || selectedFiles.length === 0}
-                className="px-5 py-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium disabled:opacity-50 flex items-center gap-2 transition-colors"
+                className="px-5 py-2.5 rounded-xl gold-btn text-xs font-bold disabled:opacity-50 flex items-center gap-2 transition-all"
               >
                 <FiUploadCloud className="text-sm" />
                 <span>Upload to Google Drive</span>
@@ -1040,10 +1040,10 @@ const AdminMediaPage = () => {
                   <button
                     key={t}
                     onClick={() => setMediaFilter(t)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize border transition-colors ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize border transition-all ${
                       mediaFilter === t
-                        ? 'bg-neutral-900 text-white border-neutral-900'
-                        : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'
+                        ? 'gold-btn border-[#E3C070]'
+                        : 'bg-[#111E38] text-[#C8AD72] border-[#D4AF63]/35 hover:border-[#E3C070]'
                     }`}
                   >
                     {t}
@@ -1059,9 +1059,9 @@ const AdminMediaPage = () => {
                 return (
                   <div
                     key={item._id}
-                    className="bg-white border border-neutral-200/80 rounded-xl overflow-hidden flex flex-col"
+                    className="gold-card rounded-2xl overflow-hidden flex flex-col"
                   >
-                    <div className="h-44 bg-neutral-100 relative overflow-hidden">
+                    <div className="h-44 bg-[#0B152B] relative overflow-hidden">
                       {isVideo ? (
                         <video
                           src={normalizeMediaUrl(item.mediaUrl)}
@@ -1077,35 +1077,35 @@ const AdminMediaPage = () => {
                           className="w-full h-full object-cover"
                         />
                       )}
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/65 text-white text-[10px] font-medium">
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-[#0A1326]/85 border border-[#D4AF63]/45 text-[#F3D998] text-[10px] font-semibold">
                         {item.folder}
                       </span>
                     </div>
 
                     <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
                       <div>
-                        <p className="text-xs font-medium text-neutral-900 truncate" title={item.fileName}>
+                        <p className="text-xs font-semibold text-[#F6F2E9] truncate" title={item.fileName}>
                           {item.fileName}
                         </p>
-                        <p className="text-[11px] text-neutral-500 mt-0.5">
+                        <p className="text-[11px] text-[#9FAAC0] mt-0.5">
                           {item.mimeType} · {formatBytes(item.fileSize)}
                         </p>
-                        <p className="text-[10px] text-neutral-400 font-mono truncate mt-0.5">
+                        <p className="text-[10px] text-[#7B8AA8] font-mono truncate mt-0.5">
                           {item.driveFileId}
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-2 border-t border-neutral-100">
+                      <div className="flex items-center gap-2 pt-2 border-t border-[#D4AF63]/20">
                         <button
                           onClick={() => {
                             navigator.clipboard?.writeText(item.mediaUrl);
                             flashSuccess('Media URL copied.');
                           }}
-                          className="px-2.5 py-1.5 rounded-md border border-neutral-200 hover:border-neutral-400 text-neutral-700 text-xs font-medium flex items-center gap-1"
+                          className="px-2.5 py-1.5 rounded-md border border-[#D4AF63]/40 hover:border-[#E3C070] text-[#F3D998] text-xs font-semibold flex items-center gap-1"
                         >
                           <FiCopy className="text-[11px]" /> URL
                         </button>
-                        <label className="px-2.5 py-1.5 rounded-md border border-neutral-200 hover:border-neutral-400 text-neutral-700 text-xs font-medium flex items-center gap-1 cursor-pointer">
+                        <label className="px-2.5 py-1.5 rounded-md border border-[#D4AF63]/40 hover:border-[#E3C070] text-[#F3D998] text-xs font-semibold flex items-center gap-1 cursor-pointer">
                           <FiRefreshCw className="text-[11px]" /> Replace
                           <input
                             type="file"
@@ -1115,7 +1115,7 @@ const AdminMediaPage = () => {
                         </label>
                         <button
                           onClick={() => handleDeleteMedia(item._id)}
-                          className="ml-auto px-2.5 py-1.5 rounded-md border border-neutral-200 hover:border-red-300 text-red-600 text-xs font-medium flex items-center gap-1"
+                          className="ml-auto px-2.5 py-1.5 rounded-md border border-rose-500/40 hover:border-rose-400 text-rose-400 text-xs font-semibold flex items-center gap-1"
                         >
                           <FiTrash2 className="text-[11px]" /> Delete
                         </button>

@@ -1,5 +1,10 @@
-import React, { createContext, useState, useEffect, useContext, useCallback } from 'react';
+import React, { createContext, useState, useEffect, useContext, useCallback, useRef } from 'react';
 import { calculateCartTotals } from '../utils/cartUtils';
+import {
+  findSizeEntry,
+  getFirstAvailableSize,
+  getAvailableStockForSize,
+} from '../utils/stockUtils';
 import axios from 'axios';
 import { io } from 'socket.io-client';
 import { BACKEND_URL, API_BASE_URL } from '../config';
@@ -42,6 +47,17 @@ export const ShopProvider = ({ children }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const productsRef = useRef(products);
+  const cartRef = useRef(cart);
+
+  useEffect(() => {
+    productsRef.current = products;
+  }, [products]);
+
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
 
   const fixLocalhostUrl = useCallback((url) => {
     if (!url) return url;
@@ -168,15 +184,16 @@ export const ShopProvider = ({ children }) => {
       }
     };
     fetchCategories();
-  }, []);
+  }, [fixLocalhostUrl]);
 
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     try {
       const response = await axios.get(API_URL);
-      if (response.data.length > 0) {
+      if (Array.isArray(response.data) && response.data.length > 0) {
         const fixedProducts = response.data.map(prod => ({
           ...prod,
-          image: fixLocalhostUrl(prod.image)
+          image: fixLocalhostUrl(prod.image),
+          thumbnailUrl: fixLocalhostUrl(prod.thumbnailUrl || prod.image),
         }));
         setProducts(fixedProducts);
       } else {
@@ -187,12 +204,39 @@ export const ShopProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [fixLocalhostUrl]);
 
-  // Fetch products from MongoDB
+  // Fetch products & listen for live inventory/stock changes from other buyers or seller
   useEffect(() => {
     fetchProducts();
-  }, []);
+    window.addEventListener('focus', fetchProducts);
+
+    const socket = io(BACKEND_URL);
+    socket.on('products-updated', (payload) => {
+      if (Array.isArray(payload?.products) && payload.products.length > 0) {
+        const updatedMap = new Map(
+          payload.products.map((p) => [
+            String(p._id),
+            {
+              ...p,
+              image: fixLocalhostUrl(p.image),
+              thumbnailUrl: fixLocalhostUrl(p.thumbnailUrl || p.image),
+            },
+          ])
+        );
+        setProducts((prev) => {
+          if (prev.length === 0) return prev;
+          return prev.map((existing) => updatedMap.get(String(existing._id)) || existing);
+        });
+      }
+      fetchProducts();
+    });
+
+    return () => {
+      window.removeEventListener('focus', fetchProducts);
+      socket.disconnect();
+    };
+  }, [fetchProducts, fixLocalhostUrl]);
 
   // Fetch notifications & listen over Socket.IO for instant unread red dot
   useEffect(() => {
@@ -252,7 +296,6 @@ export const ShopProvider = ({ children }) => {
     }
   };
 
-
   const addProduct = async (newProduct) => {
     try {
       const response = await axios.post(API_URL, newProduct);
@@ -283,69 +326,212 @@ export const ShopProvider = ({ children }) => {
     [isAuthenticated, token, updateUserBagItems]
   );
 
+  const findLiveProduct = useCallback((productOrId) => {
+    const targetId =
+      typeof productOrId === 'string'
+        ? productOrId
+        : String(productOrId?._id || productOrId?.id || productOrId?.productId || '');
+    if (!targetId) return typeof productOrId === 'object' ? productOrId : null;
+    const match = productsRef.current.find(
+      (p) => String(p._id || p.id || '') === targetId
+    );
+    return match || (typeof productOrId === 'object' ? productOrId : null);
+  }, []);
+
+  const getItemStockInfo = useCallback(
+    (item) => {
+      const targetId = String(item?._id || item?.id || item?.productId || '');
+      const liveProduct =
+        products.find((p) => String(p._id || p.id || '') === targetId) || item;
+      const requestedSize = item?.selectedSize || item?.size || '';
+      const matchedSize = findSizeEntry(liveProduct, requestedSize);
+      const resolvedSize = matchedSize ? matchedSize.size : requestedSize;
+      const availableStock = getAvailableStockForSize(liveProduct, resolvedSize);
+      const qty = Math.max(1, Number(item?.quantity) || 1);
+      const isOutOfStock = availableStock !== null && availableStock <= 0;
+      const exceedsStock =
+        availableStock !== null && availableStock > 0 && qty > availableStock;
+      const maxReached =
+        availableStock !== null && Number.isFinite(availableStock) && qty >= availableStock;
+
+      return {
+        liveProduct,
+        selectedSize: resolvedSize,
+        availableStock,
+        isOutOfStock,
+        exceedsStock,
+        maxReached,
+      };
+    },
+    [products]
+  );
+
+  const getCartStockIssues = useCallback(() => {
+    const issues = [];
+    for (const item of cart) {
+      const info = getItemStockInfo(item);
+      if (info.isOutOfStock) {
+        issues.push({
+          item,
+          ...info,
+          reason: 'out_of_stock',
+          message: `"${item.name}" (${info.selectedSize || item.selectedSize}) is out of stock.`,
+        });
+      } else if (info.exceedsStock) {
+        issues.push({
+          item,
+          ...info,
+          reason: 'exceeds_stock',
+          message: `Only ${info.availableStock} left for "${item.name}" (${info.selectedSize || item.selectedSize}).`,
+        });
+      }
+    }
+    return issues;
+  }, [cart, getItemStockInfo]);
+
   const addToCart = (product) => {
-    setCart((prevCart) => {
-      const targetId = String(product._id || product.id || product.productId || '');
-      const sizeToMatch = product.selectedSize || 'M';
-      const matchItem = (item) =>
-        String(item._id || item.id || item.productId || '') === targetId &&
-        (item.selectedSize || 'M') === sizeToMatch;
+    const targetId = String(product?._id || product?.id || product?.productId || '');
+    const liveProduct = findLiveProduct(product) || product;
 
-      const existingItem = prevCart.find(matchItem);
-      const nextCart = existingItem
-        ? prevCart.map((item) =>
-            matchItem(item) ? { ...item, quantity: (Number(item.quantity) || 1) + 1 } : item
-          )
-        : [
-            ...prevCart,
-            {
-              ...product,
-              _id: targetId,
-              id: targetId,
-              productId: targetId,
-              selectedSize: sizeToMatch,
-              quantity: 1,
-            },
-          ];
+    // Resolve exact size: use caller's size if valid on the product, otherwise first available size
+    let sizeToMatch = String(product?.selectedSize || '').trim();
+    if (sizeToMatch) {
+      const matched = findSizeEntry(liveProduct, sizeToMatch);
+      if (matched) {
+        sizeToMatch = matched.size;
+      } else if (Array.isArray(liveProduct?.sizes) && liveProduct.sizes.length > 0) {
+        sizeToMatch = getFirstAvailableSize(liveProduct);
+      }
+    } else {
+      sizeToMatch = getFirstAvailableSize(liveProduct);
+    }
 
-      persistBagChanges(nextCart);
-      return nextCart;
-    });
+    const availableStock = getAvailableStockForSize(liveProduct, sizeToMatch);
+    if (availableStock !== null && availableStock <= 0) {
+      return {
+        ok: false,
+        reason: 'out_of_stock',
+        availableStock: 0,
+        selectedSize: sizeToMatch,
+        message: 'This item is out of stock.',
+      };
+    }
+
+    const prevCart = cartRef.current;
+    const matchItem = (item) =>
+      String(item._id || item.id || item.productId || '') === targetId &&
+      String(item.selectedSize || '').trim().toLowerCase() === sizeToMatch.toLowerCase();
+
+    const existingItem = prevCart.find(matchItem);
+    const currentQty = existingItem ? Number(existingItem.quantity) || 1 : 0;
+
+    if (availableStock !== null && Number.isFinite(availableStock) && currentQty >= availableStock) {
+      return {
+        ok: false,
+        reason: 'max_stock',
+        availableStock,
+        quantity: currentQty,
+        selectedSize: sizeToMatch,
+        message:
+          availableStock === 1
+            ? 'Only 1 available in stock (already in your bag).'
+            : `Only ${availableStock} available in stock.`,
+      };
+    }
+
+    const nextQty = currentQty + 1;
+    const nextCart = existingItem
+      ? prevCart.map((item) =>
+          matchItem(item) ? { ...item, selectedSize: sizeToMatch, quantity: nextQty } : item
+        )
+      : [
+          ...prevCart,
+          {
+            ...liveProduct,
+            ...product,
+            _id: targetId,
+            id: targetId,
+            productId: targetId,
+            selectedSize: sizeToMatch,
+            quantity: 1,
+          },
+        ];
+
+    cartRef.current = nextCart;
+    setCart(nextCart);
+    persistBagChanges(nextCart);
+
+    return {
+      ok: true,
+      availableStock,
+      quantity: nextQty,
+      selectedSize: sizeToMatch,
+      message: 'Added to bag',
+    };
   };
 
   const removeFromCart = (productId, selectedSize) => {
     const targetId = String(productId || '');
-    const sizeToMatch = selectedSize || 'M';
+    const sizeToMatch = String(selectedSize || 'M').trim().toLowerCase();
     setCart((prevCart) => {
       const nextCart = prevCart.filter(
         (item) =>
           !(
             String(item._id || item.id || item.productId || '') === targetId &&
-            (item.selectedSize || 'M') === sizeToMatch
+            String(item.selectedSize || 'M').trim().toLowerCase() === sizeToMatch
           )
       );
+      cartRef.current = nextCart;
       persistBagChanges(nextCart);
       return nextCart;
     });
   };
 
   const updateQuantity = (productId, selectedSize, quantity) => {
-    if (quantity < 1) return;
+    if (quantity < 1) return { ok: false, reason: 'min_qty', message: 'Minimum quantity is 1.' };
+
     const targetId = String(productId || '');
-    const sizeToMatch = selectedSize || 'M';
-    setCart((prevCart) => {
-      const nextCart = prevCart.map((item) =>
-        String(item._id || item.id || item.productId || '') === targetId &&
-        (item.selectedSize || 'M') === sizeToMatch
-          ? { ...item, quantity }
-          : item
-      );
-      persistBagChanges(nextCart);
-      return nextCart;
-    });
+    const sizeToMatch = String(selectedSize || 'M').trim();
+    const liveProduct = findLiveProduct(targetId);
+
+    if (liveProduct) {
+      const availableStock = getAvailableStockForSize(liveProduct, sizeToMatch);
+      if (availableStock !== null && availableStock <= 0) {
+        return {
+          ok: false,
+          reason: 'out_of_stock',
+          availableStock: 0,
+          message: 'This item is out of stock.',
+        };
+      }
+      if (availableStock !== null && Number.isFinite(availableStock) && quantity > availableStock) {
+        return {
+          ok: false,
+          reason: 'max_stock',
+          availableStock,
+          message:
+            availableStock === 1
+              ? 'Only 1 available in stock.'
+              : `Only ${availableStock} available in stock.`,
+        };
+      }
+    }
+
+    const prevCart = cartRef.current;
+    const nextCart = prevCart.map((item) =>
+      String(item._id || item.id || item.productId || '') === targetId &&
+      String(item.selectedSize || 'M').trim().toLowerCase() === sizeToMatch.toLowerCase()
+        ? { ...item, quantity }
+        : item
+    );
+    cartRef.current = nextCart;
+    setCart(nextCart);
+    persistBagChanges(nextCart);
+    return { ok: true, quantity };
   };
 
   const clearCart = useCallback(() => {
+    cartRef.current = [];
     setCart([]);
     persistBagChanges([]);
   }, [persistBagChanges]);
@@ -400,7 +586,7 @@ export const ShopProvider = ({ children }) => {
 
   const placeOrder = async (customerDetails) => {
     if (cart.length === 0) return;
-    const { total: itemTotal, savings, comboDetails, shipping } = calculateCartTotals(cart);
+    const { total: itemTotal, savings, shipping } = calculateCartTotals(cart);
     const subtotal = itemTotal + savings;
     const grandTotal = itemTotal + shipping;
 
@@ -447,28 +633,12 @@ export const ShopProvider = ({ children }) => {
         items: response.data.items.map(item => ({ ...item, image: fixLocalhostUrl(item.image) }))
       };
       setOrders((prevOrders) => [fixedOrder, ...prevOrders]);
-      setCart([]);
-      
-      // Update local products list to reflect reduced stock!
-      setProducts((prevProducts) => 
-        prevProducts.map(p => {
-          const matchingItems = items.filter(item => item.productId === (p._id || p.id));
-          if (matchingItems.length > 0) {
-            const updatedSizes = (p.sizes || []).map(sObj => {
-              if (typeof sObj === 'string') return sObj;
-              const matchingItem = matchingItems.find(item => item.size === sObj.size);
-              if (matchingItem) {
-                return { ...sObj, stock: Math.max(0, sObj.stock - matchingItem.quantity) };
-              }
-              return sObj;
-            });
-            return { ...p, sizes: updatedSizes };
-          }
-          return p;
-        })
-      );
+      clearCart();
+      fetchProducts();
     } catch (error) {
       console.error("Error placing order:", error);
+      fetchProducts();
+      throw error;
     }
   };
 
@@ -505,6 +675,8 @@ export const ShopProvider = ({ children }) => {
         addToCart,
         removeFromCart,
         updateQuantity,
+        getItemStockInfo,
+        getCartStockIssues,
         toggleWishlist,
         placeOrder,
         addProduct,

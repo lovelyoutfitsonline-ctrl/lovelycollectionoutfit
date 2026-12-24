@@ -5,10 +5,10 @@ const paymentSchema = new mongoose.Schema({
   transactionId: { type: String, default: '' }, // gateway payment transaction id
   customerId: { type: String, required: true },
   amount: { type: Number, required: true },
-  status: { 
-    type: String, 
-    enum: ['PENDING', 'PAID', 'FAILED'], 
-    default: 'PENDING' 
+  status: {
+    type: String,
+    enum: ['PENDING', 'PROCESSING', 'PAID', 'FAILED', 'OUT_OF_STOCK', 'REFUNDED'],
+    default: 'PENDING'
   },
   rawPayload: { type: mongoose.Schema.Types.Mixed, default: {} }
 }, { timestamps: true });

@@ -11,6 +11,11 @@ const {
   triggerOrderDeleteDriveSync,
   triggerUserBagItemsDriveSync,
 } = require('../services/driveDataSyncService');
+const {
+  reserveStockAtomically,
+  releaseReservedStock,
+  broadcastStockUpdate,
+} = require('../services/inventoryService');
 
 // Public customer orders feed (only orders enabled by seller — never exposes phone or house street)
 router.get('/public', async (req, res) => {
@@ -50,7 +55,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Create a new order
+// Create a new order (with atomic first-to-buy stock reservation)
 router.post('/', optionalCustomerAuth, async (req, res) => {
   const payload = { ...req.body };
   if (req.customer) {
@@ -62,27 +67,25 @@ router.post('/', optionalCustomerAuth, async (req, res) => {
   } else if (!payload.customerId) {
     payload.customerId = payload.customerPhone || 'guest';
   }
-  const order = new Order(payload);
+
+  let stockResult = null;
   try {
-    const newOrder = await order.save();
-    
-    // Reduce stock for each item in the order
-    for (const item of order.items) {
-      if (item.productId) {
-        const product = await Product.findById(item.productId);
-        if (product && product.sizes && product.sizes.length > 0) {
-          const sizeObj = product.sizes.find(s => s.size === item.size);
-          if (sizeObj) {
-            sizeObj.stock = Math.max(0, sizeObj.stock - (item.quantity || 1));
-            product.markModified('sizes');
-            await product.save();
-          }
-        }
-      }
+    // Atomically reserve stock BEFORE persisting the order
+    stockResult = await reserveStockAtomically(payload.items || []);
+    if (!stockResult.ok) {
+      return res.status(409).json({
+        message: stockResult.message,
+        error: stockResult.message,
+        code: 'OUT_OF_STOCK',
+        shortages: stockResult.shortages,
+      });
     }
 
-    // Notify seller (this would normally be a socket event)
+    const order = new Order(payload);
+    const newOrder = await order.save();
+
     const io = req.app.get('io');
+    broadcastStockUpdate(io, stockResult.updatedProducts);
     if (io) io.emit('new-order', newOrder);
     triggerOrderDriveSync(newOrder);
 
@@ -101,6 +104,9 @@ router.post('/', optionalCustomerAuth, async (req, res) => {
 
     res.status(201).json(newOrder);
   } catch (err) {
+    if (stockResult && stockResult.ok && stockResult.reserved?.length > 0) {
+      await releaseReservedStock(stockResult.reserved);
+    }
     res.status(400).json({ message: err.message });
   }
 });

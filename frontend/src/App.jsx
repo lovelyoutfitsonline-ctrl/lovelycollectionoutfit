@@ -1,6 +1,5 @@
 import React from 'react'
 import { Routes, Route, useLocation } from 'react-router-dom'
-import HomePage from './pages/HomePage'
 import ProductsPage from './pages/ProductsPage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import CartPage from './pages/CartPage'
@@ -25,7 +24,7 @@ import { useState, useEffect } from 'react'
 
 function App() {
   const location = useLocation();
-  const noNavPages = ['/', '/login', '/terms', '/policy', '/admin'];
+  const noNavPages = ['/login', '/terms', '/policy', '/admin'];
   const showBottomNav = !noNavPages.includes(location.pathname) && !location.pathname.startsWith('/chat');
   const [showSplash, setShowSplash] = useState(true);
 
@@ -46,7 +45,7 @@ function App() {
         <div className="flex flex-col min-h-screen">
           <main className="flex-grow">
             <Routes>
-              <Route path="/" element={<HomePage />} />
+              <Route path="/" element={<ProductsPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/policy" element={<PolicyPage />} />

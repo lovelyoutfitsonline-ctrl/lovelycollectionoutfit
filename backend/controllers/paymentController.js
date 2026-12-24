@@ -11,6 +11,13 @@ const {
   triggerOrderDriveSync,
   triggerUserBagItemsDriveSync,
 } = require('../services/driveDataSyncService');
+const {
+  findMatchingSizeEntry,
+  validateCartStock,
+  reserveStockAtomically,
+  releaseReservedStock,
+  broadcastStockUpdate,
+} = require('../services/inventoryService');
 
 // Initialize Razorpay instance helper
 const getRazorpayInstance = () => {
@@ -47,7 +54,7 @@ const calculateServerCartTotals = async (cartItems, customShipping) => {
     }
   }
 
-  // Re-build cart list with verified database prices
+  // Re-build cart list with verified database prices and canonical size labels
   const verifiedCart = cartItems.map(item => {
     const pId = (item.productId || item._id || item.id)?.toString();
     const dbProd = pId ? dbProductsMap[pId] : null;
@@ -55,12 +62,19 @@ const calculateServerCartTotals = async (cartItems, customShipping) => {
     // Trust ONLY database price when product is present in database
     const trustedPrice = dbProd ? Number(dbProd.price) : Number(item.price || 0);
     const comboGroup = dbProd ? (dbProd.combo_group || null) : (item.combo_group || null);
+    const requestedSize = item.selectedSize || item.size || '';
+    const matchedSize = dbProd ? findMatchingSizeEntry(dbProd, requestedSize) : null;
+    const canonicalSize = matchedSize ? matchedSize.size : requestedSize;
 
     return {
       ...item,
+      productId: pId || item.productId || item._id || item.id,
+      name: dbProd ? dbProd.name : item.name,
+      selectedSize: canonicalSize || requestedSize || 'M',
+      size: canonicalSize || requestedSize || 'M',
       price: trustedPrice,
       combo_group: comboGroup,
-      quantity: Math.max(1, Number(item.quantity) || 1)
+      quantity: Math.max(1, Math.floor(Number(item.quantity) || 1))
     };
   });
 
@@ -91,19 +105,19 @@ const calculateServerCartTotals = async (cartItems, customShipping) => {
   };
 
   // 2. COMBO300 Offer (4 items for ₹1000, individual price ₹300)
-  const combo300Items = verifiedCart.filter(item => 
+  const combo300Items = verifiedCart.filter(item =>
     item.combo_group === "COMBO300" || (item.combo_group === null && item.price === 300)
   );
   const combo300 = calculateBundleGroup(combo300Items, 4, 1000, 300);
 
   // 3. COMBO200 Offer (3 items for ₹500, individual price ₹200)
-  const combo200Items = verifiedCart.filter(item => 
+  const combo200Items = verifiedCart.filter(item =>
     item.combo_group === "COMBO200" || (item.combo_group === null && item.price === 200)
   );
   const combo200 = calculateBundleGroup(combo200Items, 3, 500, 200);
 
   // Non-combo items
-  const nonComboItems = verifiedCart.filter(item => 
+  const nonComboItems = verifiedCart.filter(item =>
     !(item.combo_group === "COMBO300" || (item.combo_group === null && item.price === 300)) &&
     !(item.combo_group === "COMBO200" || (item.combo_group === null && item.price === 200))
   );
@@ -115,10 +129,10 @@ const calculateServerCartTotals = async (cartItems, customShipping) => {
 
   // 4. Calculate Shipping Charges based on quantity rules
   const totalQty = verifiedCart.reduce((sum, item) => sum + item.quantity, 0);
-  const hasComboItem = verifiedCart.some(item => 
-    item.combo_group === "COMBO300" || 
-    item.combo_group === "COMBO200" || 
-    item.price === 300 || 
+  const hasComboItem = verifiedCart.some(item =>
+    item.combo_group === "COMBO300" ||
+    item.combo_group === "COMBO200" ||
+    item.price === 300 ||
     item.price === 200
   );
 
@@ -189,6 +203,16 @@ exports.createPaymentOrder = async (req, res) => {
       subtotal = totals.subtotal;
       savings = totals.savings;
       shipping = totals.shipping;
+
+      // Enforce live stock availability BEFORE initializing payment
+      const stockCheck = await validateCartStock(verifiedCart);
+      if (!stockCheck.ok) {
+        return res.status(409).json({
+          error: stockCheck.message,
+          code: 'OUT_OF_STOCK',
+          shortages: stockCheck.shortages,
+        });
+      }
 
       // Convert verified rupees amount to paise
       amountInPaise = Math.round(grandTotal * 100);
@@ -264,16 +288,16 @@ exports.createPaymentOrder = async (req, res) => {
 
     } catch (apiError) {
       console.error('[RAZORPAY API ERROR] Failed to create order:', apiError);
-      
-      const isAuthError = apiError.statusCode === 401 || 
+
+      const isAuthError = apiError.statusCode === 401 ||
         (apiError.error && apiError.error.description && apiError.error.description.toLowerCase().includes('auth'));
 
       if (isAuthError) {
-        return res.status(401).json({ 
+        return res.status(401).json({
           error: 'Razorpay Authentication Failed (401): The RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET in backend/.env is invalid or expired. Please update backend/.env with your valid key credentials from https://dashboard.razorpay.com/#/app/keys'
         });
       }
-      
+
       return res.status(500).json({ error: apiError.message || (apiError.error && apiError.error.description) || 'Payment gateway order creation failed' });
     }
 
@@ -282,6 +306,254 @@ exports.createPaymentOrder = async (req, res) => {
     return res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 };
+
+/**
+ * Shared atomic fulfillment engine for BOTH /verify-payment and /webhook.
+ * 1. Atomically claims the PENDING Payment record so verify + webhook can never double-deduct stock.
+ * 2. Atomically reserves/decrements stock in MongoDB (first buyer to complete payment wins).
+ * 3. If another buyer already took the last item milliseconds earlier, triggers an automatic
+ *    Razorpay refund (when possible), marks the payment OUT_OF_STOCK/REFUNDED, and rejects cleanly.
+ */
+async function fulfillPaidPayment({ gatewayOrderId, transactionId, req, callbackDetails = null }) {
+  // Fast idempotency check if order already exists
+  const existingOrder = await Order.findOne({ paymentId: gatewayOrderId });
+  if (existingOrder) {
+    return {
+      ok: true,
+      statusCode: 200,
+      alreadyProcessed: true,
+      orderId: existingOrder.orderId,
+      message: 'Payment already verified and order placed.',
+    };
+  }
+
+  // Atomically claim PENDING -> PROCESSING so verify-payment and webhook never race on the same payment
+  let lockedPayment = await Payment.findOneAndUpdate(
+    { paymentId: gatewayOrderId, status: 'PENDING' },
+    {
+      $set: {
+        status: 'PROCESSING',
+        transactionId: transactionId || '',
+      },
+    },
+    { new: true }
+  );
+
+  if (!lockedPayment) {
+    // Re-check current state (another handler may be finishing or finished)
+    let current = await Payment.findOne({ paymentId: gatewayOrderId });
+    if (!current) {
+      return { ok: true, statusCode: 200, message: 'Payment verified successfully' };
+    }
+
+    if (current.status === 'PROCESSING') {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      current = await Payment.findOne({ paymentId: gatewayOrderId });
+    }
+
+    const postOrder = await Order.findOne({ paymentId: gatewayOrderId });
+    if (postOrder || current?.status === 'PAID') {
+      return {
+        ok: true,
+        statusCode: 200,
+        alreadyProcessed: true,
+        orderId: postOrder?.orderId,
+        message: 'Payment already processed.',
+      };
+    }
+
+    if (current?.status === 'OUT_OF_STOCK' || current?.status === 'REFUNDED') {
+      const refunded = current.status === 'REFUNDED';
+      return {
+        ok: false,
+        statusCode: 409,
+        code: 'OUT_OF_STOCK',
+        refunded,
+        error:
+          current.rawPayload?.stockFailureMessage ||
+          (refunded
+            ? 'This item sold out to another customer first. Your payment has been automatically refunded.'
+            : 'This item sold out to another customer first. Please contact support for your refund.'),
+      };
+    }
+
+    return {
+      ok: false,
+      statusCode: 409,
+      error: 'Payment is currently being processed. Please check your Orders page in a moment.',
+    };
+  }
+
+  if (callbackDetails) {
+    lockedPayment.rawPayload = {
+      ...(lockedPayment.rawPayload || {}),
+      callbackDetails,
+    };
+  }
+
+  const cart = lockedPayment.rawPayload?.cart;
+  if (!Array.isArray(cart) || cart.length === 0) {
+    lockedPayment.status = 'PAID';
+    await lockedPayment.save();
+    return { ok: true, statusCode: 200, message: 'Payment verified successfully' };
+  }
+
+  // ATOMIC FIRST-TO-PAY STOCK RESERVATION
+  const stockResult = await reserveStockAtomically(cart);
+  if (!stockResult.ok) {
+    let refundSucceeded = false;
+    let refundResponse = null;
+
+    if (transactionId && !String(transactionId).startsWith('test_')) {
+      try {
+        const razorpay = getRazorpayInstance();
+        refundResponse = await razorpay.payments.refund(transactionId, {
+          notes: {
+            reason: 'Item sold out during concurrent checkout',
+            gatewayOrderId,
+          },
+        });
+        refundSucceeded = true;
+      } catch (refundErr) {
+        console.error('[AUTO REFUND WARNING]', refundErr.message || refundErr);
+      }
+    }
+
+    const customerError = `${stockResult.message} Another customer completed payment first. ${refundSucceeded
+        ? 'Your payment has been automatically refunded.'
+        : 'Our team will refund your payment immediately.'
+      }`;
+
+    lockedPayment.status = refundSucceeded ? 'REFUNDED' : 'OUT_OF_STOCK';
+    lockedPayment.rawPayload = {
+      ...(lockedPayment.rawPayload || {}),
+      stockFailureMessage: customerError,
+      shortages: stockResult.shortages,
+      refundResponse,
+    };
+    await lockedPayment.save();
+
+    const io = req?.app?.get('io');
+    if (io) {
+      io.emit('products-updated', {
+        productIds: stockResult.shortages.map((s) => s.productId).filter(Boolean),
+      });
+    }
+
+    return {
+      ok: false,
+      statusCode: 409,
+      code: 'OUT_OF_STOCK',
+      refunded: refundSucceeded,
+      shortages: stockResult.shortages,
+      error: customerError,
+    };
+  }
+
+  // Stock atomically reserved! Now persist the confirmed order; rollback stock if DB save fails.
+  try {
+    const { customerDetails = {}, subtotal, savings, shipping } = lockedPayment.rawPayload;
+    const resolvedUserId =
+      (customerDetails.userId && mongoose.Types.ObjectId.isValid(customerDetails.userId)
+        ? customerDetails.userId
+        : null) ||
+      (req?.customer ? req.customer._id : null);
+    const resolvedUsername =
+      customerDetails.username || (req?.customer ? req.customer.username : '');
+
+    const order = new Order({
+      orderId: `ORD-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      userId: resolvedUserId,
+      customerUsername: resolvedUsername,
+      customerId: lockedPayment.customerId,
+      sellerId: 'platform_seller',
+      customerName: customerDetails.name || 'Valued Customer',
+      customerPhone: customerDetails.phone || '0000000000',
+      customerAddress: [
+        customerDetails.address,
+        customerDetails.city,
+        customerDetails.state,
+        customerDetails.landmark ? `Landmark: ${customerDetails.landmark}` : '',
+        customerDetails.pincode ? `Pincode: ${customerDetails.pincode}` : '',
+      ]
+        .filter(Boolean)
+        .join(', '),
+      customerCity: customerDetails.city || '',
+      customerState: customerDetails.state || '',
+      customerPincode: customerDetails.pincode || '',
+      items: cart.map((item) => ({
+        productId: item.productId || item._id || item.id,
+        name: item.name,
+        quantity: item.quantity,
+        price: item.price,
+        size: item.selectedSize || item.size || 'M',
+        image: item.image,
+      })),
+      subtotal,
+      savings,
+      shipping,
+      total: lockedPayment.amount,
+      paymentId: lockedPayment.paymentId,
+      paymentStatus: 'PAID',
+      orderStatus: 'CONFIRMED',
+    });
+
+    await order.save();
+
+    lockedPayment.status = 'PAID';
+    await lockedPayment.save();
+
+    triggerOrderDriveSync(order);
+
+    const io = req?.app?.get('io');
+
+    if (order.userId) {
+      const buyer = await User.findById(order.userId);
+      if (buyer) {
+        buyer.bagItems = [];
+        await buyer.save();
+        triggerUserBagItemsDriveSync(buyer);
+        if (io) {
+          io.to(String(order.userId)).emit('bag-updated', {
+            userId: String(order.userId),
+            bagItems: [],
+          });
+        }
+      }
+    }
+
+    // Broadcast live updated stock to all customer browsers & sync Drive
+    broadcastStockUpdate(io, stockResult.updatedProducts);
+
+    if (io) {
+      const confirmPayload = {
+        orderId: order.orderId,
+        total: order.total,
+        message: 'Your payment was successful and your order is confirmed!',
+      };
+      io.to(order.customerId).emit('order-confirmed', confirmPayload);
+      if (order.userId) {
+        io.to(String(order.userId)).emit('order-confirmed', confirmPayload);
+      }
+      io.emit('new-order', order);
+    }
+
+    return {
+      ok: true,
+      statusCode: 200,
+      orderId: order.orderId,
+      message: 'Payment verified successfully',
+    };
+  } catch (orderErr) {
+    // Rollback atomically reserved stock and unlock payment if order save failed
+    await releaseReservedStock(stockResult.reserved);
+    await Payment.updateOne(
+      { _id: lockedPayment._id, status: 'PROCESSING' },
+      { $set: { status: 'PENDING' } }
+    );
+    throw orderErr;
+  }
+}
 
 /**
  * STEP 3 & STEP 4: BACKEND - Verify Signature & Payment Details
@@ -318,24 +590,13 @@ exports.verifyPayment = async (req, res) => {
 
     console.log(`[VERIFICATION SUCCESS] Signature verified for Order ${orderId}`);
 
-    // Prevent duplicate order creation (Idempotency)
-    const existingOrder = await Order.findOne({ paymentId: orderId });
-    if (existingOrder) {
-      console.log(`[IDEMPOTENCY] Order ${existingOrder.orderId} was already created for ${orderId}`);
-      return res.status(200).json({ success: true, message: 'Payment already verified and order placed.', orderId: existingOrder.orderId });
-    }
-
     const payment = await Payment.findOne({ paymentId: orderId });
-    if (payment) {
-      if (payment.status === 'PAID') {
-        return res.status(200).json({ success: true, message: 'Payment already processed.' });
-      }
-
+    if (payment && payment.status === 'PENDING') {
       // Verify payment details with Razorpay API (amount & currency check)
       try {
         const razorpay = getRazorpayInstance();
         const paymentDetails = await razorpay.payments.fetch(paymentId);
-        
+
         // Ensure payment belongs to the expected order
         if (paymentDetails.order_id && paymentDetails.order_id !== orderId) {
           console.error(`[SECURITY ERROR] Payment order mismatch. Expected: ${orderId}, got: ${paymentDetails.order_id}`);
@@ -354,106 +615,32 @@ exports.verifyPayment = async (req, res) => {
           console.error(`[SECURITY ERROR] Amount mismatch! Expected: ${expectedPaise} paise, received: ${paymentDetails.amount} paise`);
           return res.status(400).json({ success: false, error: 'Payment amount mismatch' });
         }
-
       } catch (fetchErr) {
         console.warn('[VERIFICATION] Notice: Razorpay payment fetch check skipped, relying on cryptographic HMAC-SHA256 signature:', fetchErr.message);
       }
-
-      // Mark payment as PAID
-      payment.status = 'PAID';
-      payment.transactionId = paymentId;
-      await payment.save();
-
-      // Fulfill confirmed Order
-      if (payment.rawPayload && payment.rawPayload.cart) {
-        const { cart, customerDetails, subtotal, savings, shipping } = payment.rawPayload;
-        const resolvedUserId =
-          (customerDetails.userId && mongoose.Types.ObjectId.isValid(customerDetails.userId)
-            ? customerDetails.userId
-            : null) ||
-          (req.customer ? req.customer._id : null);
-        const resolvedUsername =
-          customerDetails.username || (req.customer ? req.customer.username : '');
-
-        const order = new Order({
-          orderId: `ORD-${Date.now()}`,
-          userId: resolvedUserId,
-          customerUsername: resolvedUsername,
-          customerId: payment.customerId,
-          sellerId: 'platform_seller',
-          customerName: customerDetails.name || 'Valued Customer',
-          customerPhone: customerDetails.phone || '0000000000',
-          customerAddress: [
-            customerDetails.address,
-            customerDetails.city,
-            customerDetails.state,
-            customerDetails.landmark ? `Landmark: ${customerDetails.landmark}` : '',
-            customerDetails.pincode ? `Pincode: ${customerDetails.pincode}` : ''
-          ].filter(Boolean).join(', '),
-          customerCity: customerDetails.city || '',
-          customerState: customerDetails.state || '',
-          customerPincode: customerDetails.pincode || '',
-          items: cart.map(item => ({
-            productId: item.productId || item._id || item.id,
-            name: item.name,
-            quantity: item.quantity,
-            price: item.price,
-            size: item.selectedSize || 'M',
-            image: item.image
-          })),
-          subtotal,
-          savings,
-          shipping,
-          total: payment.amount,
-          paymentId: payment.paymentId,
-          paymentStatus: 'PAID',
-          orderStatus: 'CONFIRMED'
-        });
-        await order.save();
-        triggerOrderDriveSync(order);
-
-        if (order.userId) {
-          const buyer = await User.findById(order.userId);
-          if (buyer) {
-            buyer.bagItems = [];
-            await buyer.save();
-            triggerUserBagItemsDriveSync(buyer);
-          }
-        }
-
-        // Safely deplete stock in database
-        for (const item of order.items) {
-          if (item.productId && mongoose.Types.ObjectId.isValid(item.productId)) {
-            const product = await Product.findById(item.productId);
-            if (product && product.sizes && product.sizes.length > 0) {
-              const sizeObj = product.sizes.find(s => s.size === item.size);
-              if (sizeObj) {
-                sizeObj.stock = Math.max(0, sizeObj.stock - (item.quantity || 1));
-                product.markModified('sizes');
-                await product.save();
-              }
-            }
-          }
-        }
-
-        // Notify clients via Socket.IO if available
-        const io = req.app.get('io');
-        if (io) {
-          const confirmPayload = {
-            orderId: order.orderId,
-            total: order.total,
-            message: 'Your payment was successful and your order is confirmed!'
-          };
-          io.to(order.customerId).emit('order-confirmed', confirmPayload);
-          if (order.userId) {
-            io.to(String(order.userId)).emit('order-confirmed', confirmPayload);
-          }
-          io.emit('new-order', order);
-        }
-      }
     }
 
-    return res.status(200).json({ success: true, message: 'Payment verified successfully' });
+    const result = await fulfillPaidPayment({
+      gatewayOrderId: orderId,
+      transactionId: paymentId,
+      req,
+    });
+
+    if (!result.ok) {
+      return res.status(result.statusCode || 409).json({
+        success: false,
+        code: result.code || 'OUT_OF_STOCK',
+        refunded: Boolean(result.refunded),
+        shortages: result.shortages || [],
+        error: result.error,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      orderId: result.orderId,
+      message: result.message || 'Payment verified successfully',
+    });
 
   } catch (error) {
     console.error('[VERIFY PAYMENT ERROR] Internal server error:', error);
@@ -469,7 +656,7 @@ exports.handleWebhook = async (req, res) => {
 
   const WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || 'OmVyJz37ICFsCbp6OaUJ04bH';
   const signature = req.headers['x-razorpay-signature'];
-  
+
   if (!signature) {
     console.error('[WEBHOOK ERROR] Signature header is missing');
     return res.status(400).send('Signature missing');
@@ -502,93 +689,19 @@ exports.handleWebhook = async (req, res) => {
     }
 
     try {
-      const payment = await Payment.findOne({ paymentId: gatewayOrderId });
-      if (!payment) {
-        return res.status(200).send('Payment record not found');
-      }
+      const result = await fulfillPaidPayment({
+        gatewayOrderId,
+        transactionId,
+        req,
+        callbackDetails: paymentDetails,
+      });
 
-      if (payment.status === 'PAID') {
-        return res.status(200).send('Already processed');
-      }
-
-      payment.status = 'PAID';
-      payment.transactionId = transactionId;
-      payment.rawPayload.callbackDetails = paymentDetails;
-      await payment.save();
-
-      const { cart, customerDetails, subtotal, savings, shipping } = payment.rawPayload;
-
-      const existingOrder = await Order.findOne({ paymentId: gatewayOrderId });
-      if (!existingOrder) {
-        const resolvedUserId =
-          customerDetails?.userId && mongoose.Types.ObjectId.isValid(customerDetails.userId)
-            ? customerDetails.userId
-            : null;
-        const resolvedUsername = customerDetails?.username || '';
-
-        const order = new Order({
-          orderId: `ORD-${Date.now()}`,
-          userId: resolvedUserId,
-          customerUsername: resolvedUsername,
-          customerId: payment.customerId,
-          sellerId: 'platform_seller',
-          customerName: customerDetails.name,
-          customerPhone: customerDetails.phone,
-          customerAddress: [
-            customerDetails.address,
-            customerDetails.city,
-            customerDetails.state,
-            customerDetails.landmark ? `Landmark: ${customerDetails.landmark}` : '',
-            customerDetails.pincode ? `Pincode: ${customerDetails.pincode}` : ''
-          ].filter(Boolean).join(', '),
-          customerCity: customerDetails.city || '',
-          customerState: customerDetails.state || '',
-          customerPincode: customerDetails.pincode || '',
-          items: cart.map(item => ({
-            productId: item.productId || item._id || item.id,
-            name: item.name,
-            quantity: item.quantity,
-            price: item.price,
-            size: item.selectedSize || 'M',
-            image: item.image
-          })),
-          subtotal,
-          savings,
-          shipping,
-          total: payment.amount,
-          paymentId: payment.paymentId,
-          paymentStatus: 'PAID',
-          orderStatus: 'CONFIRMED'
-        });
-        await order.save();
-        triggerOrderDriveSync(order);
-
-        if (order.userId) {
-          const buyer = await User.findById(order.userId);
-          if (buyer) {
-            buyer.bagItems = [];
-            await buyer.save();
-            triggerUserBagItemsDriveSync(buyer);
-          }
-        }
-
-        const io = req.app.get('io');
-        if (io) {
-          const confirmPayload = {
-            orderId: order.orderId,
-            total: order.total,
-            message: 'Your payment was successful and your order is confirmed!'
-          };
-          io.to(order.customerId).emit('order-confirmed', confirmPayload);
-          if (order.userId) {
-            io.to(String(order.userId)).emit('order-confirmed', confirmPayload);
-          }
-          io.emit('new-order', order);
-        }
+      if (!result.ok && result.code === 'OUT_OF_STOCK') {
+        console.warn(`[WEBHOOK OUT_OF_STOCK] Order ${gatewayOrderId}: ${result.error}`);
+        return res.status(200).send('Handled out-of-stock conflict');
       }
 
       return res.status(200).send('Order processed successfully');
-
     } catch (dbErr) {
       console.error('[WEBHOOK DB ERROR]', dbErr);
       return res.status(500).send('Database transaction failed');

@@ -51,10 +51,10 @@ const HomePage = () => {
       {/* Content */}
       <div className="relative z-10 max-w-md mx-auto w-full px-6 pb-16 text-center">
         <p className="text-[11px] uppercase tracking-[0.28em] text-white/75 font-medium mb-3">
-          Est Sign in 2026 · Online Store
+          Est Sign  2026 · Online Store
         </p>
         <h1 className="text-4xl sm:text-5xl tracking-wide text-white leading-tight mb-8">
-          𝐋𝐨𝐯𝐞𝐥𝐲𝐨𝐮𝐭𝐟𝐢𝐭
+          𝐋𝐎𝐕𝐄𝐋𝐘 𝐎𝐔𝐓𝐅𝐈𝐓𝐒
         </h1>
 
         <button

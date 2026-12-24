@@ -52,31 +52,31 @@ const OffersPage = () => {
   ];
 
   return (
-    <div className="w-full min-h-screen bg-white pb-24">
+    <div className="w-full min-h-screen bg-transparent pb-24 text-[#F6F2E9]">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
+      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
         <div className="max-w-3xl mx-auto px-4 h-14 flex items-center gap-2">
           <button
             onClick={() => navigate(-1)}
-            className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-neutral-800 hover:bg-neutral-100 transition-colors"
+            className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-[#E3C070] hover:bg-[#142342] transition-colors"
             aria-label="Go Back"
           >
             <FiChevronLeft className="text-xl" />
           </button>
-          <h1 className="text-[16px] font-semibold text-neutral-950">Offers</h1>
+          <h1 className="text-[16px] font-bold gold-text tracking-wide">Offers</h1>
         </div>
       </header>
 
-      <div className="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+      <div className="max-w-3xl mx-auto px-4 pt-5 space-y-6">
         {offers.map((offer) => (
           <article
             key={offer.code}
             onClick={() => handleBannerClick(offer.code)}
-            className="group border border-neutral-200/80 rounded-xl overflow-hidden bg-white cursor-pointer hover:border-neutral-400 transition-colors"
+            className="group gold-banner-glow rounded-2xl overflow-hidden bg-[#111E38] cursor-pointer transition-transform duration-300 hover:scale-[1.005]"
           >
-            <div className="w-full aspect-[16/10] bg-neutral-100 overflow-hidden">
+            <div className="w-full aspect-[16/10] bg-[#0F1B33] overflow-hidden">
               {loading && !offer.asset ? (
-                <div className="w-full h-full bg-neutral-100" />
+                <div className="w-full h-full bg-[#13213D] animate-pulse" />
               ) : (
                 <MediaImage
                   src={offer.asset?.mediaUrl || ''}
@@ -86,12 +86,12 @@ const OffersPage = () => {
                 />
               )}
             </div>
-            <div className="p-4 flex items-center justify-between gap-4">
+            <div className="p-4 flex items-center justify-between gap-4 border-t border-[#D4AF63]/30">
               <div>
-                <h2 className="text-sm sm:text-base font-semibold text-neutral-950">
+                <h2 className="text-sm sm:text-base font-bold text-[#F3D998]">
                   {offer.title}
                 </h2>
-                <p className="text-xs text-neutral-500 mt-0.5">{offer.subtitle}</p>
+                <p className="text-xs text-[#9FAAC0] mt-0.5">{offer.subtitle}</p>
               </div>
               <button
                 type="button"
@@ -99,7 +99,7 @@ const OffersPage = () => {
                   e.stopPropagation();
                   handleBannerClick(offer.code);
                 }}
-                className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-neutral-900 group-hover:bg-neutral-800 text-white text-xs font-medium transition-colors"
+                className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg gold-btn text-xs font-bold transition-all"
               >
                 <span>Shop</span>
                 <FiArrowRight className="text-xs" />

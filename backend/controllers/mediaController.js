@@ -353,6 +353,14 @@ async function getMediaById(req, res) {
   }
 }
 
+function readResponseHeader(headers, name) {
+  if (!headers) return null;
+  if (typeof headers.get === 'function') {
+    return headers.get(name) || headers.get(name.toLowerCase()) || null;
+  }
+  return headers[name] || headers[name.toLowerCase()] || null;
+}
+
 async function streamMediaById(req, res) {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
@@ -367,15 +375,19 @@ async function streamMediaById(req, res) {
     const range = req.headers.range || null;
     const { stream, headers, status } = await storage.getFileStream(media.driveFileId, range);
 
+    const contentType = readResponseHeader(headers, 'content-type') || media.mimeType;
+    const contentLength = readResponseHeader(headers, 'content-length');
+    const contentRange = readResponseHeader(headers, 'content-range');
+
     res.status(status);
-    res.setHeader('Content-Type', headers['content-type'] || media.mimeType);
+    res.setHeader('Content-Type', contentType);
     res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
     res.setHeader('Accept-Ranges', 'bytes');
-    if (headers['content-length']) {
-      res.setHeader('Content-Length', headers['content-length']);
+    if (contentLength) {
+      res.setHeader('Content-Length', contentLength);
     }
-    if (headers['content-range']) {
-      res.setHeader('Content-Range', headers['content-range']);
+    if (contentRange) {
+      res.setHeader('Content-Range', contentRange);
     }
 
     stream.on('error', (streamErr) => {

@@ -125,6 +125,8 @@ router.post('/', async (req, res) => {
     const newProduct = await product.save();
     await linkProductMedia(newProduct);
     triggerProductDriveSync(newProduct);
+    const io = req.app.get('io');
+    if (io) io.emit('products-updated', { productIds: [String(newProduct._id)] });
     res.status(201).json(newProduct);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -181,6 +183,8 @@ router.put('/:id', async (req, res) => {
     if (!updatedProduct) return res.status(404).json({ message: 'Product not found' });
     await linkProductMedia(updatedProduct);
     triggerProductDriveSync(updatedProduct);
+    const io = req.app.get('io');
+    if (io) io.emit('products-updated', { productIds: [String(updatedProduct._id)] });
     res.json(updatedProduct);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -213,6 +217,8 @@ router.delete('/:id', async (req, res) => {
     }
 
     triggerDriveSync('products');
+    const io = req.app.get('io');
+    if (io) io.emit('products-updated', { deletedId: String(deletedProduct._id) });
     res.json({ message: 'Product deleted successfully' });
   } catch (err) {
     res.status(500).json({ message: err.message });

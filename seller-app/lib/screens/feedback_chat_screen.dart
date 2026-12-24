@@ -158,14 +158,14 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.navyHeader,
         elevation: 0,
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.borderSubtle),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: AppColors.gold.withValues(alpha: 0.45)),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.gold),
           onPressed: () => Navigator.pop(context),
         ),
         titleSpacing: 0,
@@ -175,15 +175,16 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: AppColors.surfaceSubtle,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
               ),
               alignment: Alignment.center,
               child: Text(
                 initials,
                 style: const TextStyle(
-                  color: AppColors.ink,
-                  fontWeight: FontWeight.w600,
+                  color: AppColors.gold,
+                  fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
               ),
@@ -194,8 +195,8 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
                 widget.customerName,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: AppColors.ink,
-                  fontWeight: FontWeight.w600,
+                  color: AppColors.goldBright,
+                  fontWeight: FontWeight.w700,
                   fontSize: 15,
                 ),
               ),
@@ -243,22 +244,24 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: isSeller ? AppColors.ink : AppColors.surface,
+          color: isSeller ? const Color(0xFF1A2F5A) : AppColors.surface,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(14),
             topRight: const Radius.circular(14),
             bottomLeft: isSeller ? const Radius.circular(14) : const Radius.circular(4),
             bottomRight: isSeller ? const Radius.circular(4) : const Radius.circular(14),
           ),
-          border: isSeller ? null : Border.all(color: AppColors.border),
+          border: Border.all(
+            color: isSeller ? AppColors.gold.withValues(alpha: 0.65) : AppColors.border,
+          ),
         ),
         child: Column(
           crossAxisAlignment: isSeller ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Text(
               text,
-              style: TextStyle(
-                color: isSeller ? Colors.white : AppColors.ink,
+              style: const TextStyle(
+                color: AppColors.ink,
                 fontSize: 14,
                 height: 1.4,
               ),
@@ -267,7 +270,7 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
             Text(
               time,
               style: TextStyle(
-                color: isSeller ? Colors.white54 : AppColors.inkMuted,
+                color: isSeller ? AppColors.goldMuted : AppColors.inkMuted,
                 fontSize: 10,
               ),
             ),
@@ -281,8 +284,8 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+        color: AppColors.navyHeader,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: SafeArea(
         top: false,
@@ -293,15 +296,8 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
                 controller: _messageController,
                 maxLines: null,
                 style: const TextStyle(fontSize: 14, color: AppColors.ink),
-                decoration: InputDecoration(
+                decoration: AppTheme.inputDecoration(
                   hintText: 'Write a reply...',
-                  hintStyle: const TextStyle(color: AppColors.inkMuted, fontSize: 14),
-                  filled: true,
-                  fillColor: AppColors.surfaceSubtle,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide.none,
-                  ),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 ),
               ),
@@ -312,18 +308,12 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
               height: 44,
               child: ElevatedButton(
                 onPressed: _isSending ? null : _sendMessage,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.ink,
-                  foregroundColor: Colors.white,
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  elevation: 0,
-                ),
+                style: AppTheme.goldButtonStyle(padding: EdgeInsets.zero),
                 child: _isSending
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        child: CircularProgressIndicator(color: AppColors.onGold, strokeWidth: 2),
                       )
                     : const Icon(Icons.send_rounded, size: 18),
               ),

@@ -452,6 +452,8 @@ router.get('/bag', requireCustomerAuth, async (req, res) => {
   });
 });
 
+const { findMatchingSizeEntry } = require('../services/inventoryService');
+
 // PUT /api/auth/bag — Replace/update user's shopping bag & sync instantly to Google Drive (<username>/bag/bag-items.json)
 router.put('/bag', requireCustomerAuth, async (req, res) => {
   try {
@@ -461,7 +463,35 @@ router.put('/bag', requireCustomerAuth, async (req, res) => {
         ? req.body.items
         : [];
 
-    const normalized = incoming.map(normalizeBagItemInput).filter(Boolean);
+    const normalizedRaw = incoming.map(normalizeBagItemInput).filter(Boolean);
+
+    // Clamp bag quantities to live MongoDB size stock (prevents adding 2+ when seller only listed 1)
+    const validProdIds = [
+      ...new Set(
+        normalizedRaw
+          .map((item) => item.productId)
+          .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      ),
+    ];
+    const dbProducts =
+      validProdIds.length > 0 ? await Product.find({ _id: { $in: validProdIds } }).lean() : [];
+    const prodMap = new Map(dbProducts.map((p) => [String(p._id), p]));
+
+    const normalized = normalizedRaw.map((entry) => {
+      const dbProd = prodMap.get(String(entry.productId));
+      if (!dbProd || !Array.isArray(dbProd.sizes) || dbProd.sizes.length === 0) {
+        return entry;
+      }
+      const sizeEntry = findMatchingSizeEntry(dbProd, entry.selectedSize);
+      const avail = sizeEntry ? Math.max(0, Number(sizeEntry.stock) || 0) : 0;
+      const canonicalSize = sizeEntry ? sizeEntry.size : entry.selectedSize;
+      return {
+        ...entry,
+        selectedSize: canonicalSize,
+        quantity: avail > 0 ? Math.min(entry.quantity, avail) : 1,
+      };
+    });
+
     req.customer.bagItems = normalized;
     await req.customer.save();
 

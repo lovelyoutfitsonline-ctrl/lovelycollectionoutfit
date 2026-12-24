@@ -110,7 +110,7 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? AppColors.danger : AppColors.ink,
+        backgroundColor: isError ? AppColors.danger : AppColors.surface,
       ),
     );
   }
@@ -247,25 +247,25 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.navyHeader,
         elevation: 0,
         title: const Text('Customers & Moderation'),
         actions: [
           IconButton(
             onPressed: _refreshAll,
-            icon: const Icon(Icons.refresh_rounded, size: 21),
+            icon: const Icon(Icons.refresh_rounded, size: 21, color: AppColors.gold),
             tooltip: 'Refresh',
           ),
           const SizedBox(width: 4),
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppColors.ink,
+          labelColor: AppColors.gold,
           unselectedLabelColor: AppColors.inkMuted,
-          indicatorColor: AppColors.ink,
-          indicatorWeight: 2,
+          indicatorColor: AppColors.gold,
+          indicatorWeight: 2.2,
           dividerColor: AppColors.borderSubtle,
-          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
           tabs: [
             Tab(text: 'Accounts (${_accounts.length})'),
@@ -303,7 +303,8 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
           }).toList();
 
     return RefreshIndicator(
-      color: AppColors.ink,
+      color: AppColors.gold,
+      backgroundColor: AppColors.surface,
       onRefresh: _fetchAccounts,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -496,7 +497,8 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
     final hiddenCount = _orders.length - visibleCount;
 
     return RefreshIndicator(
-      color: AppColors.ink,
+      color: AppColors.gold,
+      backgroundColor: AppColors.surface,
       onRefresh: _fetchOrders,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -511,7 +513,7 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
             ),
             child: Row(
               children: [
-                const Icon(Icons.public_rounded, size: 18, color: AppColors.ink),
+                const Icon(Icons.public_rounded, size: 18, color: AppColors.gold),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -622,8 +624,8 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
                     '₹$total',
                     style: const TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.gold,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -649,7 +651,7 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
                 children: [
                   Switch.adaptive(
                     value: isShown,
-                    activeTrackColor: AppColors.ink,
+                    activeTrackColor: AppColors.gold,
                     onChanged: _updatingOrderIds.contains(id)
                         ? null
                         : (val) => _toggleOrderVisibility(order, val),
@@ -690,7 +692,8 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
 
     if (_feedbacks.isEmpty) {
       return RefreshIndicator(
-        color: AppColors.ink,
+        color: AppColors.gold,
+        backgroundColor: AppColors.surface,
         onRefresh: _fetchFeedbacks,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -710,7 +713,8 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
     }
 
     return RefreshIndicator(
-      color: AppColors.ink,
+      color: AppColors.gold,
+      backgroundColor: AppColors.surface,
       onRefresh: _fetchFeedbacks,
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),

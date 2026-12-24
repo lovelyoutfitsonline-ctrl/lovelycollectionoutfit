@@ -29,12 +29,12 @@ const orderSchema = new mongoose.Schema({
   paymentId: { type: String, default: '' },
   paymentStatus: {
     type: String,
-    enum: ['PENDING', 'PAID', 'FAILED'],
+    enum: ['PENDING', 'PAID', 'FAILED', 'REFUNDED', 'REFUND_REQUIRED'],
     default: 'PENDING'
   },
   orderStatus: { 
     type: String, 
-    enum: ['PENDING', 'CONFIRMED', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'], 
+    enum: ['PENDING', 'CONFIRMED', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled', 'Out of Stock'], 
     default: 'PENDING' 
   },
   trackingLink: { type: String, default: '' },

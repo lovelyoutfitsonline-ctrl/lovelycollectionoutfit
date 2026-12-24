@@ -97,12 +97,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.navyHeader,
         elevation: 0,
         title: const Text('Feedback'),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.borderSubtle),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: AppColors.gold.withValues(alpha: 0.45)),
         ),
         actions: [
           IconButton(
@@ -112,22 +112,23 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 MaterialPageRoute(builder: (_) => const CustomerManagementScreen(initialTab: 0)),
               );
             },
-            icon: const Icon(Icons.people_outline_rounded, size: 21),
+            icon: const Icon(Icons.people_outline_rounded, size: 21, color: AppColors.gold),
             tooltip: 'Customer Accounts',
           ),
           IconButton(
             onPressed: _fetchFeedback,
-            icon: const Icon(Icons.refresh_rounded, size: 21),
+            icon: const Icon(Icons.refresh_rounded, size: 21, color: AppColors.gold),
             tooltip: 'Refresh',
           ),
           const SizedBox(width: 4),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.gold))
           : _feedbackList.isEmpty
               ? RefreshIndicator(
-                  color: AppColors.ink,
+                  color: AppColors.gold,
+                  backgroundColor: AppColors.surface,
                   onRefresh: _fetchFeedback,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -155,7 +156,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   ),
                 )
               : RefreshIndicator(
-                  color: AppColors.ink,
+                  color: AppColors.gold,
+                  backgroundColor: AppColors.surface,
                   onRefresh: _fetchFeedback,
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
@@ -218,15 +220,16 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceSubtle,
+                        color: AppColors.navyHeader,
                         borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.border),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         initials,
                         style: const TextStyle(
-                          color: AppColors.ink,
-                          fontWeight: FontWeight.w600,
+                          color: AppColors.gold,
+                          fontWeight: FontWeight.w700,
                           fontSize: 13,
                         ),
                       ),

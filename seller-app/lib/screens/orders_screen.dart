@@ -167,7 +167,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.navyHeader,
         elevation: 0,
         title: const Text('Orders'),
         actions: [
@@ -179,24 +179,24 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
               );
               _fetchOrders();
             },
-            icon: const Icon(Icons.public_rounded, size: 20),
+            icon: const Icon(Icons.public_rounded, size: 20, color: AppColors.gold),
             tooltip: 'Manage Web Customer Orders',
           ),
           IconButton(
             onPressed: _fetchOrders,
-            icon: const Icon(Icons.refresh_rounded, size: 21),
+            icon: const Icon(Icons.refresh_rounded, size: 21, color: AppColors.gold),
             tooltip: 'Refresh Orders',
           ),
           const SizedBox(width: 4),
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppColors.ink,
+          labelColor: AppColors.gold,
           unselectedLabelColor: AppColors.inkMuted,
-          indicatorColor: AppColors.ink,
-          indicatorWeight: 2,
+          indicatorColor: AppColors.gold,
+          indicatorWeight: 2.2,
           dividerColor: AppColors.borderSubtle,
-          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
           tabs: const [
             Tab(text: 'Pending'),
@@ -225,7 +225,8 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
 
     if (filteredOrders.isEmpty) {
       return RefreshIndicator(
-        color: AppColors.ink,
+        color: AppColors.gold,
+        backgroundColor: AppColors.surface,
         onRefresh: _fetchOrders,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -269,7 +270,8 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
       }
 
       return RefreshIndicator(
-        color: AppColors.ink,
+        color: AppColors.gold,
+        backgroundColor: AppColors.surface,
         onRefresh: _fetchOrders,
         child: GridView.builder(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
@@ -286,7 +288,8 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
     }
 
     return RefreshIndicator(
-      color: AppColors.ink,
+      color: AppColors.gold,
+      backgroundColor: AppColors.surface,
       onRefresh: _fetchOrders,
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
@@ -402,9 +405,9 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                 Text(
                   '₹${order['total']}',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     fontSize: 15,
-                    color: AppColors.ink,
+                    color: AppColors.gold,
                   ),
                 ),
               ],
@@ -448,16 +451,10 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                 onPressed: () => isPending
                     ? _showPackedDialog(context, order['_id'])
                     : _showTrackingDialog(context, order['_id']),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.ink,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  elevation: 0,
-                ),
+                style: AppTheme.goldButtonStyle(),
                 child: Text(
                   isPending ? 'Mark as Packed' : 'Add Tracking & Ship',
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                 ),
               ),
             ),
@@ -472,7 +469,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                 children: [
                   Switch.adaptive(
                     value: isShownOnWeb,
-                    activeTrackColor: AppColors.ink,
+                    activeTrackColor: AppColors.gold,
                     onChanged: (val) => _toggleWebVisibility(order, val),
                   ),
                   const SizedBox(width: 4),
@@ -558,13 +555,8 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
               Navigator.pop(context);
               _updateOrderStatus(orderId, 'Packed');
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.ink,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: const Text('Confirm'),
+            style: AppTheme.goldButtonStyle(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), radius: 8),
+            child: const Text('Confirm', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -607,13 +599,8 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                 trackingLink: '${courierController.text} - ${trackingController.text}',
               );
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.ink,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: const Text('Ship Order'),
+            style: AppTheme.goldButtonStyle(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), radius: 8),
+            child: const Text('Ship Order', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
