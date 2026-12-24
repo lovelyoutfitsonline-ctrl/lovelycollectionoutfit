@@ -252,6 +252,7 @@ exports.createPaymentOrder = async (req, res) => {
         amount: amountInPaise,
         currency: currency,
         receipt: receipt,
+        payment_capture: 1,
       };
 
       if (isCartFlow && customerDetails) {
@@ -614,6 +615,18 @@ exports.verifyPayment = async (req, res) => {
         if (paymentDetails.amount && paymentDetails.amount !== expectedPaise) {
           console.error(`[SECURITY ERROR] Amount mismatch! Expected: ${expectedPaise} paise, received: ${paymentDetails.amount} paise`);
           return res.status(400).json({ success: false, error: 'Payment amount mismatch' });
+        }
+
+        // Reject unpaid / failed / refunded transactions
+        if (
+          paymentDetails.status &&
+          !['captured', 'authorized'].includes(String(paymentDetails.status).toLowerCase())
+        ) {
+          console.error(`[SECURITY ERROR] Payment not completed. Status: ${paymentDetails.status}`);
+          return res.status(400).json({
+            success: false,
+            error: `Payment was not completed (status: ${paymentDetails.status}). Order was not placed.`,
+          });
         }
       } catch (fetchErr) {
         console.warn('[VERIFICATION] Notice: Razorpay payment fetch check skipped, relying on cryptographic HMAC-SHA256 signature:', fetchErr.message);

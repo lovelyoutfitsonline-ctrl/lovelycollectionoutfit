@@ -136,7 +136,7 @@ const CheckoutPage = () => {
       setIsProcessing(false);
 
       const razorpayKey =
-        import.meta.env.VITE_RAZORPAY_KEY_ID || orderData.key_id || orderData.keyId;
+        orderData.key_id || orderData.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
       const orderId = orderData.order_id || orderData.paymentId;
 
       const options = {
