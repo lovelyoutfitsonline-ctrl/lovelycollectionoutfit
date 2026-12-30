@@ -103,7 +103,7 @@ const AdminMediaPage = () => {
     try {
       const [statusRes, mediaRes, prodRes, catRes] = await Promise.all([
         axios.get(`${API_BASE_URL}/media/status`),
-        axios.get(`${API_BASE_URL}/media?limit=100`),
+        axios.get(`${API_BASE_URL}/media?limit=100`, authConfig()),
         axios.get(`${API_BASE_URL}/products`),
         axios.get(`${API_BASE_URL}/categories`),
       ]);
@@ -114,7 +114,7 @@ const AdminMediaPage = () => {
     } catch (err) {
       flashError(err.response?.data?.message || 'Failed to load dashboard data.');
     }
-  }, []);
+  }, [authConfig]);
 
   useEffect(() => {
     if (token) {
@@ -329,10 +329,10 @@ const AdminMediaPage = () => {
 
     try {
       if (editingProductId) {
-        await axios.put(`${API_BASE_URL}/products/${editingProductId}`, payload);
+        await axios.put(`${API_BASE_URL}/products/${editingProductId}`, payload, authConfig());
         flashSuccess('Product updated with Google Drive media references.');
       } else {
-        await axios.post(`${API_BASE_URL}/products`, payload);
+        await axios.post(`${API_BASE_URL}/products`, payload, authConfig());
         flashSuccess('Product created with Google Drive media references.');
       }
       resetProductForm();
@@ -413,7 +413,7 @@ const AdminMediaPage = () => {
     if (!window.confirm('Delete this product? Shared or unrelated media will NOT be deleted.'))
       return;
     try {
-      await axios.delete(`${API_BASE_URL}/products/${prodId}?deleteMedia=true`);
+      await axios.delete(`${API_BASE_URL}/products/${prodId}?deleteMedia=true`, authConfig());
       flashSuccess('Product deleted safely.');
       loadDashboardData();
     } catch (err) {
@@ -463,12 +463,16 @@ const AdminMediaPage = () => {
 
       if (selectedMediaType === 'banner' && autoCreateBanner) {
         for (const item of uploadedItems) {
-          await axios.post(`${API_BASE_URL}/banners`, {
-            title: bannerTitle.trim() || item.originalName || 'Store Banner',
-            image: item.mediaUrl,
-            mediaId: item._id,
-            active: true,
-          });
+          await axios.post(
+            `${API_BASE_URL}/banners`,
+            {
+              title: bannerTitle.trim() || item.originalName || 'Store Banner',
+              image: item.mediaUrl,
+              mediaId: item._id,
+              active: true,
+            },
+            authConfig()
+          );
         }
       }
 

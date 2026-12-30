@@ -58,50 +58,31 @@
     text-shadow: 0 0 18px rgba(227, 192, 112, 0.22);
   }
 
+  .crest-serif-gold {
+    font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
+    background: linear-gradient(180deg, #FBF0C4 0%, #E7C675 46%, #B98E3E 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+  }
+
   .gold-logo-tint {
     filter: brightness(0) saturate(100%) invert(82%) sepia(31%) saturate(640%) hue-rotate(4deg) brightness(96%) contrast(92%) drop-shadow(0 0 8px rgba(227, 192, 112, 0.35));
   }
 }
 
-@keyframes splash-pulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.92;
-  }
-  50% {
-    transform: scale(1.04);
-    opacity: 1;
-  }
-}
-
-@keyframes splash-fade-in-up {
+@keyframes splash-crest-in {
   0% {
     opacity: 0;
-    transform: translateY(12px);
+    transform: scale(0.94) translateY(8px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: scale(1) translateY(0);
   }
 }
 
-@keyframes splash-line {
-  0% {
-    width: 0%;
-  }
-  100% {
-    width: 100%;
-  }
-}
-
-.animate-splash-logo {
-  animation: splash-pulse 2.2s infinite ease-in-out;
-}
-
-.animate-splash-text {
-  animation: splash-fade-in-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-splash-line {
-  animation: splash-line 2.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+.animate-splash-crest {
+  animation: splash-crest-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

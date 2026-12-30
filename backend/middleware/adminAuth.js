@@ -17,46 +17,71 @@ function getJwtSecret() {
   return (process.env.JWT_SECRET || '').trim();
 }
 
-function requireAdminAuth(req, res, next) {
+/**
+ * Inspects request credentials and returns { ok, status, message, admin } without writing a response.
+ * Useful for dual-role endpoints that branch between admin and customer access.
+ */
+function inspectAdminAuth(req) {
   const configuredKey = getAdminKey();
   const jwtSecret = getJwtSecret();
 
   if (!configuredKey && !jwtSecret) {
-    return res.status(503).json({
-      success: false,
+    return {
+      ok: false,
+      status: 503,
       message: 'Admin authentication is not configured on the server. Set ADMIN_API_KEY and JWT_SECRET in .env.',
-    });
+    };
   }
 
   // 1. Check X-Admin-Key header
-  const providedKey = (req.headers['x-admin-key'] || '').trim();
+  const providedKey = String(req.headers['x-admin-key'] || '').trim();
   if (providedKey && configuredKey && safeCompare(providedKey, configuredKey)) {
-    req.admin = { authenticatedVia: 'api_key', role: 'admin' };
-    return next();
+    return { ok: true, admin: { authenticatedVia: 'api_key', role: 'admin' } };
   }
 
   // 2. Check Authorization: Bearer <token>
-  const authHeader = req.headers.authorization || '';
+  const authHeader = String(req.headers.authorization || '');
   if (authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
     if (!jwtSecret) {
-      return res.status(503).json({ success: false, message: 'JWT_SECRET is not configured.' });
+      return { ok: false, status: 503, message: 'JWT_SECRET is not configured.' };
     }
     try {
       const decoded = jwt.verify(token, jwtSecret);
       if (decoded && decoded.role === 'admin') {
-        req.admin = { authenticatedVia: 'jwt', role: 'admin', sub: decoded.sub || 'admin' };
-        return next();
+        return { ok: true, admin: { authenticatedVia: 'jwt', role: 'admin', sub: decoded.sub || 'admin' } };
       }
-      return res.status(403).json({ success: false, message: 'Forbidden: admin privileges required.' });
-    } catch (err) {
-      return res.status(401).json({ success: false, message: 'Invalid or expired admin token.' });
+      return { ok: false, status: 403, message: 'Forbidden: admin privileges required.' };
+    } catch {
+      return { ok: false, status: 401, message: 'Invalid or expired admin token.' };
     }
   }
 
-  return res.status(401).json({
-    success: false,
+  return {
+    ok: false,
+    status: 401,
     message: 'Admin authentication required. Provide a valid Bearer token or X-Admin-Key header.',
+  };
+}
+
+function isAdminRequest(req) {
+  const check = inspectAdminAuth(req);
+  if (check.ok) {
+    req.admin = check.admin;
+    return true;
+  }
+  return false;
+}
+
+function requireAdminAuth(req, res, next) {
+  const check = inspectAdminAuth(req);
+  if (check.ok) {
+    req.admin = check.admin;
+    return next();
+  }
+  return res.status(check.status).json({
+    success: false,
+    message: check.message,
   });
 }
 
@@ -97,6 +122,8 @@ function issueAdminToken(req, res) {
 }
 
 module.exports = {
+  inspectAdminAuth,
+  isAdminRequest,
   requireAdminAuth,
   issueAdminToken,
 };

@@ -140,6 +140,113 @@ function enforcePerTypeSizeLimits(files) {
   return null;
 }
 
+function validateFileMagicBytes(filePath, expectedKind) {
+  let fd;
+  try {
+    fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(16);
+    const bytesRead = fs.readSync(fd, buf, 0, 16, 0);
+    if (bytesRead < 4) return false;
+
+    const headAscii = buf.subarray(0, Math.min(bytesRead, 16)).toString('ascii').trimStart().toLowerCase();
+    if (
+      headAscii.startsWith('<svg') ||
+      headAscii.startsWith('<!doc') ||
+      headAscii.startsWith('<html') ||
+      headAscii.startsWith('<scri') ||
+      headAscii.startsWith('<?xml') ||
+      headAscii.startsWith('<?php') ||
+      headAscii.startsWith('#!')
+    ) {
+      return false;
+    }
+
+    if (expectedKind === 'image') {
+      // JPEG: FF D8 FF
+      if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true;
+      // PNG: 89 50 4E 47 0D 0A 1A 0A
+      if (
+        bytesRead >= 8 &&
+        buf[0] === 0x89 &&
+        buf[1] === 0x50 &&
+        buf[2] === 0x4e &&
+        buf[3] === 0x47 &&
+        buf[4] === 0x0d &&
+        buf[5] === 0x0a &&
+        buf[6] === 0x1a &&
+        buf[7] === 0x0a
+      ) {
+        return true;
+      }
+      // GIF87a / GIF89a
+      if (bytesRead >= 6) {
+        const sig = buf.subarray(0, 6).toString('ascii');
+        if (sig === 'GIF87a' || sig === 'GIF89a') return true;
+      }
+      // WebP: RIFF....WEBP
+      if (
+        bytesRead >= 12 &&
+        buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buf.subarray(8, 12).toString('ascii') === 'WEBP'
+      ) {
+        return true;
+      }
+      // AVIF / HEIF ISOBMFF box
+      if (bytesRead >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+        const brand = buf.subarray(8, 12).toString('ascii').toLowerCase();
+        if (brand === 'avif' || brand === 'avis' || brand === 'mif1' || brand === 'msf1') {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    if (expectedKind === 'video') {
+      // MP4 / MOV / M4V / 3GP (ISOBMFF / QuickTime atoms at offset 4)
+      if (bytesRead >= 8) {
+        const atom = buf.subarray(4, 8).toString('ascii');
+        if (atom === 'ftyp' || atom === 'moov' || atom === 'mdat' || atom === 'wide' || atom === 'free') {
+          return true;
+        }
+      }
+      // WebM / MKV (EBML header: 1A 45 DF A3)
+      if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) {
+        return true;
+      }
+      return false;
+    }
+
+    return false;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Ignore close error
+      }
+    }
+  }
+}
+
+function enforceMagicBytes(files) {
+  for (const file of files) {
+    if (!file?.path) continue;
+    const isVideo = ALLOWED_VIDEO_MIMES.has(file.mimetype);
+    const expectedKind = isVideo ? 'video' : 'image';
+    if (!validateFileMagicBytes(file.path, expectedKind)) {
+      const err = new Error(
+        `File "${file.originalname}" content does not match a valid ${expectedKind} format.`
+      );
+      err.code = 'INVALID_FILE_SIGNATURE';
+      err.statusCode = 400;
+      return err;
+    }
+  }
+  return null;
+}
+
 function cleanupRequestFiles(req) {
   if (req.file?.path) safeUnlink(req.file.path);
   if (Array.isArray(req.files)) {
@@ -191,6 +298,16 @@ function wrapMulterMiddleware(multerMiddleware) {
           success: false,
           code: sizeErr.code,
           message: sizeErr.message,
+        });
+      }
+
+      const magicErr = enforceMagicBytes(files);
+      if (magicErr) {
+        cleanupRequestFiles(req);
+        return res.status(magicErr.statusCode).json({
+          success: false,
+          code: magicErr.code,
+          message: magicErr.message,
         });
       }
 
@@ -246,6 +363,7 @@ module.exports = {
   ALLOWED_VIDEO_MIMES,
   getMaxImageBytes,
   getMaxVideoBytes,
+  validateFileMagicBytes,
   cleanupRequestFiles,
   uploadSingleMiddleware,
   uploadMultipleMiddleware,

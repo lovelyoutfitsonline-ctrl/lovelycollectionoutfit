@@ -19,21 +19,42 @@ const {
   broadcastStockUpdate,
 } = require('../services/inventoryService');
 
+// Read Razorpay credentials strictly from environment variables (never hardcode keys)
+const getRazorpayCredentials = () => {
+  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  return { keyId, keySecret };
+};
+
 // Initialize Razorpay instance helper
 const getRazorpayInstance = () => {
-  const KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_test_TlKlchTDFvbYoz';
-  const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'OmVyJz37ICFsCbp6OaUJ04bH';
+  const { keyId, keySecret } = getRazorpayCredentials();
+  if (!keyId || !keySecret) {
+    const err = new Error(
+      'Razorpay credentials (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET) are not configured in environment variables.'
+    );
+    err.statusCode = 500;
+    throw err;
+  }
   return new Razorpay({
-    key_id: KEY_ID,
-    key_secret: KEY_SECRET
+    key_id: keyId,
+    key_secret: keySecret,
   });
+};
+
+const timingSafeHexEqual = (expectedHex, receivedHex) => {
+  if (typeof expectedHex !== 'string' || typeof receivedHex !== 'string') return false;
+  const expectedBuf = Buffer.from(expectedHex, 'utf8');
+  const receivedBuf = Buffer.from(receivedHex, 'utf8');
+  if (expectedBuf.length !== receivedBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
 };
 
 /**
  * Recalculates cart totals securely on the backend using active DB prices.
  * Trusted DB prices are always enforced to prevent client-side price tampering.
  */
-const calculateServerCartTotals = async (cartItems, customShipping) => {
+const calculateServerCartTotals = async (cartItems) => {
   if (!cartItems || cartItems.length === 0) {
     return { subtotal: 0, total: 0, savings: 0, shipping: 0, grandTotal: 0, verifiedCart: [] };
   }
@@ -127,35 +148,28 @@ const calculateServerCartTotals = async (cartItems, customShipping) => {
   const total = combo300.appliedPrice + combo200.appliedPrice + nonComboPrice;
   const savings = combo300.savings + combo200.savings;
 
-  // 4. Calculate Shipping Charges based on quantity rules
-  const totalQty = verifiedCart.reduce((sum, item) => sum + item.quantity, 0);
-  const hasComboItem = verifiedCart.some(item =>
-    item.combo_group === "COMBO300" ||
-    item.combo_group === "COMBO200" ||
-    item.price === 300 ||
-    item.price === 200
-  );
+  // 4. Calculate Shipping Charges strictly on the server (never trust client shipping overrides)
+  const totalQty = verifiedCart.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
 
   let shipping = 0;
-  if (customShipping !== undefined && customShipping !== null) {
-    shipping = Number(customShipping);
-  } else {
-    if (total > 1500) {
-      shipping = 0; // Free shipping above 1500
-    } else if (hasComboItem) {
-      shipping = 50; // Flat 50 for combo offers
-    } else {
-      // Tiered standard quantity shipping
-      if (totalQty === 1 || totalQty === 2) {
-        shipping = 50;
-      } else if (totalQty === 3 || totalQty === 4) {
-        shipping = 100;
-      } else if (totalQty === 5 || totalQty === 6) {
-        shipping = 120;
-      } else if (totalQty >= 7) {
-        shipping = 140;
-      }
-    }
+  if (total > 1500) {
+    shipping = 0; // Free delivery above ₹1500
+  } else if (totalQty === 1) {
+    shipping = 50;
+  } else if (totalQty === 2) {
+    shipping = 60;
+  } else if (totalQty === 3) {
+    shipping = 80;
+  } else if (totalQty === 4 || totalQty === 5) {
+    shipping = 100;
+  } else if (totalQty === 6 || totalQty === 7) {
+    shipping = 120;
+  } else if (totalQty === 8 || totalQty === 9) {
+    shipping = 150;
+  } else if (totalQty === 10 || totalQty === 11) {
+    shipping = 180;
+  } else if (totalQty >= 12) {
+    shipping = 200;
   }
 
   return {
@@ -177,8 +191,12 @@ const calculateServerCartTotals = async (cartItems, customShipping) => {
  */
 exports.createPaymentOrder = async (req, res) => {
   try {
-    const KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_test_TlKlchTDFvbYoz';
-    const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'OmVyJz37ICFsCbp6OaUJ04bH';
+    const { keyId: KEY_ID, keySecret: KEY_SECRET } = getRazorpayCredentials();
+    if (!KEY_ID || !KEY_SECRET) {
+      return res.status(500).json({
+        error: 'Razorpay credentials are not configured on the server.',
+      });
+    }
 
     const razorpay = getRazorpayInstance();
 
@@ -197,7 +215,7 @@ exports.createPaymentOrder = async (req, res) => {
         customerDetails.username = req.customer.username;
       }
 
-      const totals = await calculateServerCartTotals(req.body.cart, req.body.shipping);
+      const totals = await calculateServerCartTotals(req.body.cart);
       grandTotal = totals.grandTotal;
       verifiedCart = totals.verifiedCart;
       subtotal = totals.subtotal;
@@ -220,20 +238,15 @@ exports.createPaymentOrder = async (req, res) => {
       console.log(`[PAYMENT] Cart verified. Items: ${verifiedCart.length}, Subtotal: ₹${subtotal}, Savings: ₹${savings}, Shipping: ₹${shipping}, Grand Total: ₹${grandTotal} (${amountInPaise} paise)`);
 
     } else if (req.body.amount !== undefined && req.body.amount !== null) {
-      // Direct amount provided (e.g. standalone API test request)
+      // Direct amount provided in paise (or rupees if explicitly flagged isPaise: false)
       const inputAmount = Number(req.body.amount);
       if (isNaN(inputAmount) || inputAmount <= 0) {
         return res.status(400).json({ error: 'Invalid amount provided' });
       }
 
-      // Convert rupees to paise, or preserve if already in paise
-      if (req.body.isPaise === true) {
-        amountInPaise = Math.round(inputAmount);
-      } else if (req.body.isPaise === false || inputAmount < 100) {
-        // Less than 100 must be in rupees (Razorpay minimum is 100 paise = ₹1)
+      if (req.body.isPaise === false) {
         amountInPaise = Math.round(inputAmount * 100);
       } else {
-        // Amount is >= 100 and expressed as paise (e.g. 5100, 10200, 30000)
         amountInPaise = Math.round(inputAmount);
       }
       grandTotal = amountInPaise / 100;
@@ -532,11 +545,13 @@ async function fulfillPaidPayment({ gatewayOrderId, transactionId, req, callback
         total: order.total,
         message: 'Your payment was successful and your order is confirmed!',
       };
-      io.to(order.customerId).emit('order-confirmed', confirmPayload);
       if (order.userId) {
         io.to(String(order.userId)).emit('order-confirmed', confirmPayload);
       }
-      io.emit('new-order', order);
+      // Emit full order PII ONLY to authenticated seller/admin sockets
+      io.to('sellers').emit('new-order', order);
+      // Emit sanitized non-PII refresh ping for public customer orders showcase
+      io.emit('public-orders-updated', { orderId: order.orderId });
     }
 
     return {
@@ -576,16 +591,23 @@ exports.verifyPayment = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Missing required payment verification fields' });
     }
 
-    const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'OmVyJz37ICFsCbp6OaUJ04bH';
+    const { keySecret: KEY_SECRET } = getRazorpayCredentials();
+    if (!KEY_SECRET) {
+      return res.status(500).json({
+        success: false,
+        error: 'Razorpay key secret is not configured on the server.',
+      });
+    }
+
     const bodyData = orderId + "|" + paymentId;
     const expectedSignature = crypto
       .createHmac('sha256', KEY_SECRET)
       .update(bodyData)
       .digest('hex');
 
-    // Cryptographic signature mismatch verification
-    if (expectedSignature !== razorpaySignature) {
-      console.error(`[VERIFICATION FAILED] Signature Mismatch! Generated: ${expectedSignature}, Received: ${razorpaySignature}`);
+    // Constant-time cryptographic signature verification
+    if (!timingSafeHexEqual(expectedSignature, razorpaySignature)) {
+      console.error(`[VERIFICATION FAILED] Signature Mismatch for Order ${orderId}`);
       return res.status(400).json({ success: false, error: 'Invalid payment signature. Verification failed.' });
     }
 
@@ -667,8 +689,17 @@ exports.verifyPayment = async (req, res) => {
 exports.handleWebhook = async (req, res) => {
   console.log('[WEBHOOK] Received payment gateway event callback');
 
-  const WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || 'OmVyJz37ICFsCbp6OaUJ04bH';
+  const WEBHOOK_SECRET = (
+    process.env.RAZORPAY_WEBHOOK_SECRET ||
+    process.env.RAZORPAY_KEY_SECRET ||
+    ''
+  ).trim();
   const signature = req.headers['x-razorpay-signature'];
+
+  if (!WEBHOOK_SECRET) {
+    console.error('[WEBHOOK ERROR] Webhook secret is not configured in environment variables');
+    return res.status(500).send('Webhook secret not configured');
+  }
 
   if (!signature) {
     console.error('[WEBHOOK ERROR] Signature header is missing');
@@ -681,9 +712,7 @@ exports.handleWebhook = async (req, res) => {
   }
   const generatedSignature = hmac.digest('hex');
 
-  if (signature === 'developer-fallback-bypass') {
-    console.log('[WEBHOOK DEVELOPER BYPASS] Simulating successful payment webhook locally.');
-  } else if (generatedSignature !== signature) {
+  if (!timingSafeHexEqual(generatedSignature, String(signature))) {
     console.error('[WEBHOOK ERROR] Invalid cryptographic signature verified');
     return res.status(403).send('Invalid signature');
   }
@@ -783,6 +812,8 @@ exports.sellerPayout = async (req, res) => {
     res.status(500).json({ message: 'Internal Server Error' });
   }
 };
+
+exports.calculateServerCartTotals = calculateServerCartTotals;
 
 /**
  * Retrieves the seller wallet balance

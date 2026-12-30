@@ -6,7 +6,10 @@ const Category = require('../models/Category');
 const { getStorageProvider } = require('../services/storageProvider');
 const { processUploadedMedia, safeUnlink } = require('../services/imageProcessor');
 const { TMP_DIR, ALLOWED_VIDEO_MIMES } = require('../middleware/uploadMiddleware');
+const { isAdminRequest } = require('../middleware/adminAuth');
+const { sendSafeServerError } = require('../middleware/securityMiddleware');
 const { syncAllDataToDrive, triggerDriveSync } = require('../services/driveDataSyncService');
+const { invalidateAllCatalogCache } = require('../services/catalogCache');
 
 const VALID_MEDIA_TYPES = new Set([
   'product',
@@ -61,6 +64,7 @@ async function linkMediaToEntity(mediaDoc, { productId, bannerId, categoryId }) 
       mediaDoc.linkedEntityType = 'Product';
       mediaDoc.linkedEntityId = product._id;
       await mediaDoc.save();
+      invalidateAllCatalogCache();
     }
   } else if (bannerId && mongoose.Types.ObjectId.isValid(bannerId)) {
     const banner = await Banner.findByIdAndUpdate(bannerId, {
@@ -70,6 +74,7 @@ async function linkMediaToEntity(mediaDoc, { productId, bannerId, categoryId }) 
       mediaDoc.linkedEntityType = 'Banner';
       mediaDoc.linkedEntityId = banner._id;
       await mediaDoc.save();
+      invalidateAllCatalogCache();
     }
   } else if (categoryId && mongoose.Types.ObjectId.isValid(categoryId)) {
     const category = await Category.findByIdAndUpdate(categoryId, {
@@ -79,6 +84,7 @@ async function linkMediaToEntity(mediaDoc, { productId, bannerId, categoryId }) 
       mediaDoc.linkedEntityType = 'Category';
       mediaDoc.linkedEntityId = category._id;
       await mediaDoc.save();
+      invalidateAllCatalogCache();
     }
   }
 }
@@ -283,6 +289,9 @@ async function uploadMultipleMedia(req, res) {
 async function listMedia(req, res) {
   try {
     const query = {};
+    if (!isAdminRequest(req)) {
+      query.isPublic = { $ne: false };
+    }
     if (req.query.mediaType && VALID_MEDIA_TYPES.has(String(req.query.mediaType).toLowerCase())) {
       query.mediaType = String(req.query.mediaType).toLowerCase();
     }
@@ -313,10 +322,7 @@ async function listMedia(req, res) {
       media: items,
     });
   } catch (err) {
-    return res.status(500).json({
-      success: false,
-      message: err.message || 'Failed to fetch media list.',
-    });
+    return sendSafeServerError(res, err, 'Failed to fetch media list.');
   }
 }
 
@@ -329,9 +335,16 @@ async function getMediaById(req, res) {
     if (!media) {
       return res.status(404).json({ success: false, message: 'Media not found.' });
     }
+    const adminAccess = isAdminRequest(req);
+    if (media.isPublic === false && !adminAccess) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: private media requires admin access.',
+      });
+    }
 
     let driveMetadata = null;
-    if (req.query.refreshMetadata === 'true') {
+    if (req.query.refreshMetadata === 'true' && adminAccess) {
       try {
         const storage = getStorageProvider(media.provider);
         driveMetadata = await storage.getFileMetadata(media.driveFileId);
@@ -346,10 +359,7 @@ async function getMediaById(req, res) {
       ...(driveMetadata ? { driveMetadata } : {}),
     });
   } catch (err) {
-    return res.status(500).json({
-      success: false,
-      message: err.message || 'Failed to fetch media.',
-    });
+    return sendSafeServerError(res, err, 'Failed to fetch media.');
   }
 }
 
@@ -370,6 +380,12 @@ async function streamMediaById(req, res) {
     if (!media) {
       return res.status(404).json({ success: false, message: 'Media not found.' });
     }
+    if (media.isPublic === false && !isAdminRequest(req)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: private media requires admin access.',
+      });
+    }
 
     const storage = getStorageProvider(media.provider);
     const range = req.headers.range || null;
@@ -381,7 +397,13 @@ async function streamMediaById(req, res) {
 
     res.status(status);
     res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader(
+      'Cache-Control',
+      media.isPublic === false
+        ? 'private, no-store'
+        : 'public, max-age=86400, stale-while-revalidate=604800'
+    );
     res.setHeader('Accept-Ranges', 'bytes');
     if (contentLength) {
       res.setHeader('Content-Length', contentLength);
@@ -513,6 +535,7 @@ async function replaceMedia(req, res) {
         Banner.updateMany({ mediaId: existing._id }, { $set: { image: newMediaUrl } }),
         Category.updateMany({ mediaId: existing._id }, { $set: { image: newMediaUrl } }),
       ]);
+      invalidateAllCatalogCache();
     }
 
     return res.json({
@@ -578,6 +601,7 @@ async function deleteMedia(req, res) {
     await Category.updateMany({ mediaId: existing._id }, { $set: { mediaId: null } });
 
     await Media.findByIdAndDelete(existing._id);
+    invalidateAllCatalogCache();
 
     return res.json({
       success: true,
@@ -597,7 +621,7 @@ async function deleteMedia(req, res) {
 
 async function getSiteAssets(req, res) {
   try {
-    const records = await Media.find({ assetKey: { $ne: null } })
+    const records = await Media.find({ assetKey: { $ne: null }, isPublic: { $ne: false } })
       .sort({ updatedAt: -1 })
       .lean();
     const assets = {};
@@ -616,7 +640,7 @@ async function getSiteAssets(req, res) {
     }
     return res.json({ success: true, assets });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return sendSafeServerError(res, err, 'Failed to fetch site assets.');
   }
 }
 

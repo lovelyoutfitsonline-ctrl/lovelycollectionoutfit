@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../api_config.dart';
+import '../services/seller_auth_service.dart';
 import '../theme/app_theme.dart';
 import 'customer_management_screen.dart';
 
@@ -32,7 +33,14 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
 
   Future<void> _fetchOrders() async {
     try {
-      final response = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/orders'));
+      final response = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/api/orders'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (response.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (response.statusCode == 200) {
         if (mounted) {
           setState(() {
@@ -53,14 +61,18 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
 
   Future<void> _updateOrderStatus(String id, String status, {String? trackingLink}) async {
     try {
-      await http.put(
+      final res = await http.put(
         Uri.parse('${ApiConfig.baseUrl}/api/orders/$id/status'),
-        headers: {'Content-Type': 'application/json'},
+        headers: SellerAuthService.authHeaders(json: true),
         body: jsonEncode({
           'status': status,
           'trackingLink': trackingLink ?? '',
         }),
       );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       _fetchOrders();
     } catch (e) {
       debugPrint('Error updating status: $e');
@@ -74,9 +86,13 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
     try {
       final res = await http.put(
         Uri.parse('${ApiConfig.baseUrl}/api/orders/$id/visibility'),
-        headers: {'Content-Type': 'application/json'},
+        headers: SellerAuthService.authHeaders(json: true),
         body: jsonEncode({'showOnPublicFeed': nextVisible}),
       );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (res.statusCode == 200 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -98,7 +114,14 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
 
   Future<void> _deleteOrder(String id) async {
     try {
-      final res = await http.delete(Uri.parse('${ApiConfig.baseUrl}/api/orders/$id'));
+      final res = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/api/orders/$id'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (res.statusCode == 200 && mounted) {
         setState(() => _orders.removeWhere((o) => o['_id']?.toString() == id));
         ScaffoldMessenger.of(context).showSnackBar(

@@ -7,17 +7,15 @@ const User = require('../models/User');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
 const { signCustomerToken, requireCustomerAuth } = require('../middleware/customerAuth');
+const { requireAdminAuth } = require('../middleware/adminAuth');
 const { isGoogleDriveConfigured } = require('../config/googleDrive');
 const {
-  hashPasswordSha256,
-  encryptPassword,
+  hashPasswordPbkdf2,
   verifyStoredPassword,
-  SHA256_PREFIX,
-  ENC_PREFIX,
+  PBKDF2_PREFIX,
 } = require('../utils/passwordCrypto');
 const {
   syncCustomerAccountToDrive,
-  readCustomerAccountFromDrive,
   syncUserLikedItemsToDrive,
   syncUserBagItemsToDrive,
   triggerCustomerAccountDriveSync,
@@ -147,8 +145,7 @@ router.post('/register', authLimiter, async (req, res) => {
       });
     }
 
-    const passwordHash = hashPasswordSha256(password);
-    const passwordEncrypted = encryptPassword(password);
+    const passwordHash = hashPasswordPbkdf2(password);
     const { items: initialLiked } = mergeGuestLikedItems([], guestLikedItems);
     const { items: initialBag } = mergeGuestBagItems([], guestBagItems);
 
@@ -156,14 +153,14 @@ router.post('/register', authLimiter, async (req, res) => {
       username: rawUsername,
       usernameLower,
       passwordHash,
-      passwordEncrypted,
-      name: name || rawUsername,
-      phone,
-      address: String(req.body.address || '').trim(),
-      city: String(req.body.city || '').trim(),
-      state: String(req.body.state || '').trim(),
-      pincode: String(req.body.pincode || '').trim(),
-      landmark: String(req.body.landmark || '').trim(),
+      passwordEncrypted: '',
+      name: (name || rawUsername).slice(0, 80),
+      phone: phone.slice(0, 20),
+      address: String(req.body.address || '').trim().slice(0, 300),
+      city: String(req.body.city || '').trim().slice(0, 80),
+      state: String(req.body.state || '').trim().slice(0, 80),
+      pincode: String(req.body.pincode || '').trim().slice(0, 12),
+      landmark: String(req.body.landmark || '').trim().slice(0, 120),
       likedItems: initialLiked,
       bagItems: initialBag,
       lastLoginAt: new Date(),
@@ -209,39 +206,9 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(400).json({ message: 'Username and password are required.' });
     }
 
-    let user = await User.findOne({ usernameLower: rawUsername.toLowerCase() }).select(
+    const user = await User.findOne({ usernameLower: rawUsername.toLowerCase() }).select(
       '+passwordHash +passwordEncrypted'
     );
-
-    // Fallback: if user exists in Google Drive customer accounts backup, verify & restore
-    if (!user && isGoogleDriveConfigured()) {
-      const driveAccount = await readCustomerAccountFromDrive(rawUsername);
-      if (driveAccount) {
-        const driveMatch = await verifyStoredPassword(password, {
-          passwordHash: driveAccount.passwordSha256 || '',
-          passwordEncrypted: driveAccount.passwordEncrypted || '',
-        });
-        if (driveMatch) {
-          user = new User({
-            username: driveAccount.username || rawUsername,
-            usernameLower: String(driveAccount.username || rawUsername).trim().toLowerCase(),
-            passwordHash: driveAccount.passwordSha256 || hashPasswordSha256(password),
-            passwordEncrypted: driveAccount.passwordEncrypted || encryptPassword(password),
-            name: driveAccount.name || rawUsername,
-            phone: driveAccount.phone || '',
-            address: driveAccount.address || '',
-            city: driveAccount.city || '',
-            state: driveAccount.state || '',
-            pincode: driveAccount.pincode || '',
-            landmark: driveAccount.landmark || '',
-            likedItems: mergeGuestLikedItems([], driveAccount.likedItems || []).items,
-            bagItems: mergeGuestBagItems([], driveAccount.bagItems || []).items,
-            lastLoginAt: new Date(),
-          });
-          await user.save();
-        }
-      }
-    }
 
     if (!user) {
       return res.status(401).json({ message: 'Invalid username or password.' });
@@ -255,14 +222,11 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(401).json({ message: 'Invalid username or password.' });
     }
 
-    // Upgrade legacy accounts automatically to SHA-256 + AES-256-GCM encrypted credentials
+    // Transparently upgrade legacy hashes to OWASP PBKDF2-HMAC-SHA256 & wipe legacy reversible ciphertext
     let credentialsUpgraded = false;
-    if (!String(user.passwordHash || '').startsWith(SHA256_PREFIX)) {
-      user.passwordHash = hashPasswordSha256(password);
-      credentialsUpgraded = true;
-    }
-    if (!String(user.passwordEncrypted || '').startsWith(ENC_PREFIX)) {
-      user.passwordEncrypted = encryptPassword(password);
+    if (!String(user.passwordHash || '').startsWith(PBKDF2_PREFIX) || user.passwordEncrypted) {
+      user.passwordHash = hashPasswordPbkdf2(password);
+      user.passwordEncrypted = '';
       credentialsUpgraded = true;
     }
 
@@ -313,10 +277,18 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
 // PUT /api/auth/profile — Update delivery/profile details on user account
 router.put('/profile', requireCustomerAuth, async (req, res) => {
   try {
-    const allowedFields = ['name', 'phone', 'address', 'city', 'state', 'pincode', 'landmark'];
-    for (const field of allowedFields) {
+    const fieldLimits = {
+      name: 80,
+      phone: 20,
+      address: 300,
+      city: 80,
+      state: 80,
+      pincode: 12,
+      landmark: 120,
+    };
+    for (const [field, maxLen] of Object.entries(fieldLimits)) {
       if (req.body[field] !== undefined) {
-        req.customer[field] = String(req.body[field] || '').trim();
+        req.customer[field] = String(req.body[field] || '').trim().slice(0, maxLen);
       }
     }
     await req.customer.save();
@@ -524,36 +496,30 @@ router.put('/bag', requireCustomerAuth, async (req, res) => {
   }
 });
 
-// GET /api/auth/my-orders — Fetch all orders belonging to the authenticated customer
+// GET /api/auth/my-orders — Fetch strictly the authenticated customer's own orders (IDOR-safe)
 router.get('/my-orders', requireCustomerAuth, async (req, res) => {
   try {
     const user = req.customer;
-    const allOrders = await Order.find().sort({ createdAt: -1 }).lean();
-    const userDigits = String(user.phone || '').replace(/\D/g, '');
-    const usernameLower = String(user.username || '').trim().toLowerCase();
+    const usernameClean = String(user.username || '').trim();
 
-    const matched = allOrders.filter((order) => {
-      if (order.userId && String(order.userId) === String(user._id)) return true;
-      if (order.customerUsername && String(order.customerUsername).trim().toLowerCase() === usernameLower) {
-        return true;
-      }
-      if (user.phone) {
-        const phoneDigits = String(order.customerPhone || '').replace(/\D/g, '');
-        const customerDigits = String(order.customerId || '').replace(/\D/g, '');
-        if (order.customerPhone === user.phone || order.customerId === user.phone) return true;
-        if (
-          userDigits.length >= 7 &&
-          ((phoneDigits.length >= 7 &&
-            (userDigits.endsWith(phoneDigits) || phoneDigits.endsWith(userDigits))) ||
-            (customerDigits.length >= 7 &&
-              (userDigits.endsWith(customerDigits) || customerDigits.endsWith(userDigits))))
-        ) {
-          return true;
-        }
-      }
-      return false;
-    });
+    const query = {
+      $or: [
+        { userId: user._id },
+        ...(usernameClean
+          ? [
+              {
+                userId: null,
+                customerUsername: new RegExp(
+                  `^${usernameClean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+                  'i'
+                ),
+              },
+            ]
+          : []),
+      ],
+    };
 
+    const matched = await Order.find(query).sort({ createdAt: -1 }).lean();
     return res.status(200).json(matched);
   } catch (err) {
     console.error('[MY ORDERS ERROR]', err);
@@ -561,8 +527,8 @@ router.get('/my-orders', requireCustomerAuth, async (req, res) => {
   }
 });
 
-// GET /api/auth/accounts — Seller view of all registered customer accounts (never returns passwords)
-router.get('/accounts', async (req, res) => {
+// GET /api/auth/accounts — Admin/Seller view of all registered customer accounts (never returns passwords)
+router.get('/accounts', requireAdminAuth, async (req, res) => {
   try {
     const [users, orders] = await Promise.all([
       User.find().sort({ createdAt: -1 }).lean(),
@@ -614,9 +580,12 @@ router.get('/accounts', async (req, res) => {
   }
 });
 
-// DELETE /api/auth/accounts/:id — Seller deletes a customer account (MongoDB + Google Drive)
-router.delete('/accounts/:id', async (req, res) => {
+// DELETE /api/auth/accounts/:id — Admin/Seller deletes a customer account (MongoDB + Google Drive)
+router.delete('/accounts/:id', requireAdminAuth, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid account ID.' });
+    }
     const deleted = await User.findByIdAndDelete(req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: 'Customer account not found.' });

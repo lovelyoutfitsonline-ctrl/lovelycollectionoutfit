@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'feedback_chat_screen.dart';
 import 'customer_management_screen.dart';
 import '../api_config.dart';
+import '../services/seller_auth_service.dart';
 import '../theme/app_theme.dart';
 
 class FeedbackScreen extends StatefulWidget {
@@ -46,7 +47,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   Future<void> _deleteFeedback(String id) async {
     try {
-      final response = await http.delete(Uri.parse('${ApiConfig.baseUrl}/api/feedback/$id'));
+      final response = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/api/feedback/$id'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (response.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (response.statusCode == 200 && mounted) {
         setState(() {
           _feedbackList.removeWhere((item) => item['_id']?.toString() == id);

@@ -112,7 +112,7 @@ export const AuthProvider = ({ children }) => {
   // Listen for real-time account deletion by seller
   useEffect(() => {
     if (!user?._id || !token) return undefined;
-    const socket = io(BACKEND_URL);
+    const socket = io(BACKEND_URL, { auth: { token } });
     socket.emit('join-room', String(user._id));
     socket.on('account-deleted', (payload) => {
       if (!payload?.userId || String(payload.userId) === String(user._id)) {

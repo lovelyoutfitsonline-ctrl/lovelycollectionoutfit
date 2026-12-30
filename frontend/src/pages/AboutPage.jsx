@@ -31,22 +31,27 @@ const AboutPage = () => {
   return (
     <div className="w-full min-h-screen bg-transparent pb-24 text-[#F6F2E9]">
       {/* Minimal Sticky Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
-        <div className="max-w-2xl mx-auto px-4 h-14 flex items-center gap-2">
-          <button
-            onClick={() => navigate(-1)}
-            className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-[#E3C070] hover:bg-[#142342] transition-colors"
-            aria-label="Go Back"
-          >
-            <FiChevronLeft className="text-xl" />
-          </button>
-          <h1 className="text-[15px] font-bold tracking-wide gold-text">
-            About Us
-          </h1>
+      <header className="sticky top-0 z-40 bg-[#0A1326]/95 backdrop-blur-md border-b border-[#D4AF63]/30">
+        <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigate(-1)}
+              className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-[#E3C070] hover:bg-[#142342] transition-colors"
+              aria-label="Go Back"
+            >
+              <FiChevronLeft className="text-xl" />
+            </button>
+            <h1 className="text-[15px] font-bold tracking-wide gold-text">
+              About Us
+            </h1>
+          </div>
+          <span className="text-[11px] font-medium text-[#8E9BB5] tracking-wide">
+            𝐋𝐎𝐕𝐄𝐋𝐘 𝐎𝐔𝐓𝐅𝐈𝐓𝐒
+          </span>
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto sm:border-x sm:border-[#D4AF63]/20 min-h-[calc(100vh-3.5rem)]">
+      <main className="max-w-2xl mx-auto min-h-[calc(100vh-3.5rem)]">
         {/* Editorial Brand Masthead */}
         <section className="px-5 pt-8 pb-7 text-center">
           <img

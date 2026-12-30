@@ -1,16 +1,13 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import axios from 'axios';
-import { io } from 'socket.io-client';
-import { BACKEND_URL, API_BASE_URL } from '../config';
+import React, { useState, useEffect, useCallback, useRef, useContext } from 'react';
+import { ShopContext } from '../context/ShopContext';
 import MediaImage from './MediaImage';
 
 const SWIPE_THRESHOLD = 40;
 const AUTO_SLIDE_MS = 1000;
 
 const BannerSlider = () => {
-  const [banners, setBanners] = useState([]);
+  const { banners, bannersLoading: loading } = useContext(ShopContext);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -20,43 +17,11 @@ const BannerSlider = () => {
   const pointerActiveRef = useRef(false);
   const containerRef = useRef(null);
 
-  const fixBannerUrl = (url) => {
-    if (!url) return url;
-    if (url.startsWith('data:')) return url;
-    return url.replace(/http:\/\/localhost:5000|http:\/\/127\.0\.0\.1:5000/g, BACKEND_URL);
-  };
-
-  const fetchBanners = useCallback(async () => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/banners`);
-      const fixedBanners = response.data.map((banner) => ({
-        ...banner,
-        image: fixBannerUrl(banner.image),
-      }));
-      setBanners(fixedBanners);
-      setCurrentIndex((prev) =>
-        fixedBanners.length > 0 && prev >= fixedBanners.length ? 0 : prev
-      );
-    } catch (error) {
-      console.error('Error fetching banners:', error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchBanners();
-
-    const socket = io(BACKEND_URL);
-    socket.on('banners-updated', fetchBanners);
-    window.addEventListener('focus', fetchBanners);
-
-    return () => {
-      socket.off('banners-updated', fetchBanners);
-      socket.disconnect();
-      window.removeEventListener('focus', fetchBanners);
-    };
-  }, [fetchBanners]);
+    setCurrentIndex((prev) =>
+      banners.length > 0 && prev >= banners.length ? 0 : prev
+    );
+  }, [banners.length]);
 
   const goToPrev = useCallback(() => {
     setCurrentIndex((prev) => (banners.length > 1 ? (prev - 1 + banners.length) % banners.length : 0));
@@ -153,9 +118,8 @@ const BannerSlider = () => {
     >
       {/* Horizontal Sliding Track */}
       <div
-        className={`flex w-full h-full ${
-          isDragging ? 'transition-none' : 'transition-transform duration-300 ease-out'
-        }`}
+        className={`flex w-full h-full ${isDragging ? 'transition-none' : 'transition-transform duration-300 ease-out'
+          }`}
         style={{
           transform: `translate3d(calc(-${currentIndex * 100}% + ${dragOffset}px), 0, 0)`,
         }}
@@ -195,11 +159,10 @@ const BannerSlider = () => {
               className="p-1.5 flex items-center justify-center"
             >
               <span
-                className={`block h-1.5 rounded-full transition-all duration-300 ${
-                  index === currentIndex
+                className={`block h-1.5 rounded-full transition-all duration-300 ${index === currentIndex
                     ? 'w-6 bg-[#E3C070] shadow-[0_0_10px_rgba(227,192,112,0.9)]'
                     : 'w-1.5 bg-[#F6F2E9]/45'
-                }`}
+                  }`}
               />
             </button>
           ))}

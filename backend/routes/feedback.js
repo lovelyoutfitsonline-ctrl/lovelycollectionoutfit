@@ -1,6 +1,10 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const Feedback = require('../models/Feedback');
+const { requireAdminAuth } = require('../middleware/adminAuth');
+const { feedbackLimiter } = require('../middleware/rateLimitMiddleware');
+const { sendSafeServerError } = require('../middleware/securityMiddleware');
 const {
   triggerFeedbackDriveSync,
   triggerFeedbackDeleteDriveSync,
@@ -12,17 +16,28 @@ router.get('/', async (req, res) => {
     const feedback = await Feedback.find().sort({ createdAt: -1 });
     res.json(feedback);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    return sendSafeServerError(res, err, 'Failed to fetch feedback.');
   }
 });
 
-// Post feedback (from customer)
-router.post('/', async (req, res) => {
+// Post feedback (from customer — rate limited & validated)
+router.post('/', feedbackLimiter, async (req, res) => {
+  const comment = String(req.body.comment || '').trim().slice(0, 1000);
+  if (!comment) {
+    return res.status(400).json({ message: 'Feedback comment is required.' });
+  }
+
+  const customerName = String(req.body.customerName || '').trim().slice(0, 80) || 'Customer';
+  const productId =
+    req.body.productId && mongoose.Types.ObjectId.isValid(req.body.productId)
+      ? req.body.productId
+      : undefined;
+
   const feedback = new Feedback({
-    customerName: String(req.body.customerName || '').trim() || 'Customer',
+    customerName,
     rating: Math.min(5, Math.max(1, Number(req.body.rating) || 5)),
-    comment: String(req.body.comment || '').trim(),
-    productId: req.body.productId || undefined,
+    comment,
+    productId,
   });
   try {
     const newFeedback = await feedback.save();
@@ -35,13 +50,16 @@ router.post('/', async (req, res) => {
   }
 });
 
-// Reply to feedback (from seller)
-router.put('/:id/reply', async (req, res) => {
+// Reply to feedback (Admin/Seller only)
+router.put('/:id/reply', requireAdminAuth, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid feedback ID.' });
+    }
     const feedback = await Feedback.findById(req.params.id);
     if (!feedback) return res.status(404).json({ message: 'Feedback not found' });
 
-    feedback.reply = req.body.reply;
+    feedback.reply = String(req.body.reply || '').trim().slice(0, 1000);
     const updatedFeedback = await feedback.save();
     triggerFeedbackDriveSync(updatedFeedback);
     const io = req.app.get('io');
@@ -52,9 +70,12 @@ router.put('/:id/reply', async (req, res) => {
   }
 });
 
-// Delete feedback (from seller moderation)
-router.delete('/:id', async (req, res) => {
+// Delete feedback (Admin/Seller moderation only)
+router.delete('/:id', requireAdminAuth, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid feedback ID.' });
+    }
     const deleted = await Feedback.findByIdAndDelete(req.params.id);
     if (!deleted) return res.status(404).json({ message: 'Feedback not found' });
 
@@ -64,7 +85,7 @@ router.delete('/:id', async (req, res) => {
 
     res.json({ deleted: true, id: String(deleted._id) });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    return sendSafeServerError(res, err, 'Failed to delete feedback.');
   }
 });
 

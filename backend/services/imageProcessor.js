@@ -123,20 +123,13 @@ async function processUploadedMedia({ filePath, originalName, mimeType, mediaTyp
       tempFilesCreated,
     };
   } catch (err) {
-    // Fallback gracefully to the original file if Sharp cannot decode a malformed image
-    console.warn('[IMAGE PROCESSOR] Compression fallback to original file:', err.message);
+    // Reject corrupt or spoofed images rather than uploading unverified raw bytes
+    console.warn('[IMAGE PROCESSOR] Rejecting undecodable image:', err.message);
     safeUnlink(webpPath);
-    const stats = fs.statSync(filePath);
-    const ext = path.extname(originalName || '').toLowerCase() || '.jpg';
-    return {
-      processedPath: filePath,
-      fileName: `${baseName}-${stamp}${ext}`,
-      mimeType,
-      fileSize: stats.size,
-      sha256: originalHash,
-      thumbnail: null,
-      tempFilesCreated,
-    };
+    const invalidErr = new Error('Uploaded file is not a valid or decodable image.');
+    invalidErr.statusCode = 400;
+    invalidErr.code = 'INVALID_IMAGE';
+    throw invalidErr;
   }
 }
 

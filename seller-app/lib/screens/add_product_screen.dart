@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import '../api_config.dart';
+import '../services/seller_auth_service.dart';
 import '../theme/app_theme.dart';
 
 class AddProductScreen extends StatefulWidget {
@@ -275,6 +276,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
           });
           final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
           final request = http.MultipartRequest('POST', uploadUri);
+          request.headers.addAll(SellerAuthService.authHeaders());
           request.fields['mediaType'] = 'product';
           request.fields['category'] = _selectedCategory;
           request.fields['productName'] = cleanProductName;
@@ -337,6 +339,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
         });
         final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
         final request = http.MultipartRequest('POST', uploadUri);
+        request.headers.addAll(SellerAuthService.authHeaders());
         request.fields['mediaType'] = 'video';
         request.fields['category'] = _selectedCategory;
         request.fields['productName'] = cleanProductName;
@@ -423,14 +426,19 @@ class _AddProductScreenState extends State<AddProductScreen> {
       final response = widget.isEditing
           ? await http.put(
               Uri.parse(url),
-              headers: {'Content-Type': 'application/json'},
+              headers: SellerAuthService.authHeaders(json: true),
               body: jsonEncode(payload),
             )
           : await http.post(
               Uri.parse(url),
-              headers: {'Content-Type': 'application/json'},
+              headers: SellerAuthService.authHeaders(json: true),
               body: jsonEncode(payload),
             );
+
+      if (response.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
 
       if (response.statusCode == 201 || response.statusCode == 200) {
         if (mounted) {
@@ -1144,6 +1152,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                           final trimmedCatName = categoryController.text.trim();
                           final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
                           final request = http.MultipartRequest('POST', uploadUri);
+                          request.headers.addAll(SellerAuthService.authHeaders());
                           request.fields['mediaType'] = 'category';
                           request.fields['category'] = trimmedCatName;
                           if (!kIsWeb && _categoryImageFile!.path.isNotEmpty) {
@@ -1175,7 +1184,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
 
                             final response = await http.post(
                               Uri.parse('${ApiConfig.baseUrl}/api/categories'),
-                              headers: {'Content-Type': 'application/json'},
+                              headers: SellerAuthService.authHeaders(json: true),
                               body: jsonEncode({
                                 'name': trimmedCatName,
                                 'image': imageUrl,

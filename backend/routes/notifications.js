@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Notification = require('../models/Notification');
+const { sendSafeServerError } = require('../middleware/securityMiddleware');
 
 // Get all notifications
 router.get('/', async (req, res) => {
@@ -8,7 +9,7 @@ router.get('/', async (req, res) => {
     const notifications = await Notification.find().sort({ date: -1 });
     res.json(notifications);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    return sendSafeServerError(res, err, 'Failed to fetch notifications.');
   }
 });
 
@@ -18,7 +19,7 @@ router.put('/read-all', async (req, res) => {
     await Notification.updateMany({ read: false }, { $set: { read: true } });
     res.json({ message: 'All notifications marked as read' });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    return sendSafeServerError(res, err, 'Failed to update notifications.');
   }
 });
 

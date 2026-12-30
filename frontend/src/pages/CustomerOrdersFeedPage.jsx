@@ -86,7 +86,7 @@ const CustomerOrdersFeedPage = () => {
   return (
     <div className="w-full min-h-screen bg-transparent pb-24 text-[#F6F2E9]">
       {/* Sticky Minimal Header */}
-      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
+      <header className="sticky top-0 z-40 bg-[#0A1326]/95 backdrop-blur-md border-b border-[#D4AF63]/30">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <button
@@ -96,7 +96,7 @@ const CustomerOrdersFeedPage = () => {
             >
               <FiChevronLeft className="text-xl" />
             </button>
-            <h1 className="text-[16px] font-bold tracking-wide gold-text">
+            <h1 className="text-[15px] font-bold tracking-wide gold-text">
               Customer Orders
             </h1>
           </div>
@@ -113,7 +113,7 @@ const CustomerOrdersFeedPage = () => {
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto sm:border-x sm:border-[#D4AF63]/20 min-h-[calc(100vh-3.5rem)]">
+      <main className="max-w-2xl mx-auto min-h-[calc(100vh-3.5rem)]">
         {/* Compact Editorial Summary Bar */}
         {!loading && orders.length > 0 && (
           <section className="grid grid-cols-2 divide-x divide-[#D4AF63]/25 border-b border-[#D4AF63]/25 bg-[#0D1A33]/75">

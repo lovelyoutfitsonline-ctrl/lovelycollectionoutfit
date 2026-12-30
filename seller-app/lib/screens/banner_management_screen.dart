@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import '../api_config.dart';
+import '../services/catalog_cache_service.dart';
+import '../services/seller_auth_service.dart';
 import '../theme/app_theme.dart';
 
 class BannerManagementScreen extends StatefulWidget {
@@ -22,14 +25,22 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
   @override
   void initState() {
     super.initState();
+    if (CatalogCacheService.banners.isNotEmpty) {
+      _banners = List<dynamic>.from(CatalogCacheService.banners);
+      _isLoading = false;
+    }
     _fetchBanners();
   }
 
   Future<void> _fetchBanners() async {
-    setState(() {
-      _isLoading = true;
+    if (_banners.isEmpty) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    } else {
       _errorMessage = null;
-    });
+    }
 
     try {
       final response = await http
@@ -94,9 +105,16 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
 
     try {
       final response = await http
-          .delete(Uri.parse('${ApiConfig.baseUrl}/api/banners/$id'))
+          .delete(
+            Uri.parse('${ApiConfig.baseUrl}/api/banners/$id'),
+            headers: SellerAuthService.authHeaders(),
+          )
           .timeout(const Duration(seconds: 20));
 
+      if (response.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (response.statusCode == 200) {
         await _fetchBanners();
         if (mounted) {
@@ -133,11 +151,15 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
       final response = await http
           .put(
             Uri.parse('${ApiConfig.baseUrl}/api/banners/$id'),
-            headers: {'Content-Type': 'application/json'},
+            headers: SellerAuthService.authHeaders(json: true),
             body: jsonEncode({'active': nextActive}),
           )
           .timeout(const Duration(seconds: 20));
 
+      if (response.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (response.statusCode == 200) {
         await _fetchBanners();
         if (mounted) {
@@ -235,6 +257,7 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                 if (pickedImageBytes != null) {
                   final uploadUri = Uri.parse('${ApiConfig.baseUrl}/api/upload');
                   final uploadReq = http.MultipartRequest('POST', uploadUri);
+                  uploadReq.headers.addAll(SellerAuthService.authHeaders());
                   uploadReq.fields['mediaType'] = 'banner';
                   uploadReq.files.add(
                     http.MultipartFile.fromBytes(
@@ -288,17 +311,23 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
                     ? await http
                         .put(
                           uri,
-                          headers: {'Content-Type': 'application/json'},
+                          headers: SellerAuthService.authHeaders(json: true),
                           body: jsonEncode(payload),
                         )
                         .timeout(const Duration(seconds: 30))
                     : await http
                         .post(
                           uri,
-                          headers: {'Content-Type': 'application/json'},
+                          headers: SellerAuthService.authHeaders(json: true),
                           body: jsonEncode(payload),
                         )
                         .timeout(const Duration(seconds: 30));
+
+                if (response.statusCode == 401 && mounted) {
+                  if (sheetContext.mounted) Navigator.pop(sheetContext);
+                  await SellerAuthService.handleUnauthorized(this.context);
+                  return;
+                }
 
                 if (response.statusCode == 200 || response.statusCode == 201) {
                   if (sheetContext.mounted) {
@@ -518,17 +547,15 @@ class _BannerManagementScreenState extends State<BannerManagementScreen> {
 
     final resolvedUrl = resolveMediaUrl(imageSource);
 
-    return Image.network(
-      resolvedUrl,
+    return CachedNetworkImage(
+      imageUrl: resolvedUrl,
       fit: BoxFit.cover,
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) return child;
-        return Container(
-          color: AppColors.surfaceSubtle,
-          child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-        );
-      },
-      errorBuilder: (context, error, stackTrace) {
+      fadeInDuration: const Duration(milliseconds: 120),
+      placeholder: (context, url) => Container(
+        color: AppColors.surfaceSubtle,
+        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      ),
+      errorWidget: (context, url, error) {
         return Container(
           color: AppColors.surfaceSubtle,
           child: const Center(

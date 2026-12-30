@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import ProductsPage from './pages/ProductsPage'
 import ProductDetailPage from './pages/ProductDetailPage'
@@ -20,28 +20,28 @@ import AdminMediaPage from './pages/AdminMediaPage'
 import CustomerFeedbackPage from './pages/CustomerFeedbackPage'
 import CustomerOrdersFeedPage from './pages/CustomerOrdersFeedPage'
 import SplashEffect from './components/SplashEffect'
-import { useState, useEffect } from 'react'
 
 function App() {
   const location = useLocation();
   const noNavPages = ['/login', '/terms', '/policy', '/admin'];
   const showBottomNav = !noNavPages.includes(location.pathname) && !location.pathname.startsWith('/chat');
   const [showSplash, setShowSplash] = useState(true);
+  const [splashFading, setSplashFading] = useState(false);
 
+  // Non-blocking 1.5s splash overlay: products load immediately underneath at t=0ms
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowSplash(false);
-    }, 2500);
-    return () => clearTimeout(timer);
+    const fadeTimer = setTimeout(() => setSplashFading(true), 1200);
+    const hideTimer = setTimeout(() => setShowSplash(false), 1500);
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(hideTimer);
+    };
   }, []);
-
-  if (showSplash) {
-    return <SplashEffect />;
-  }
 
   return (
     <AuthProvider>
       <ShopProvider>
+        {showSplash && <SplashEffect fadingOut={splashFading} />}
         <div className="flex flex-col min-h-screen">
           <main className="flex-grow">
             <Routes>

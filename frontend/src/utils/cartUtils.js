@@ -68,31 +68,28 @@ export const calculateCartTotals = (cart) => {
     };
   }
 
-  // Calculate Shipping Charges based on user rules
-  const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const hasComboItem = cart.some(item => 
-    item.combo_group === "COMBO300" || 
-    item.combo_group === "COMBO200" || 
-    item.price === 300 || 
-    item.price === 200
-  );
+  // Calculate Shipping Charges based on total item price & item quantity tiers
+  const totalQty = cart.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
 
   let shipping = 0;
   if (total > 1500) {
-    shipping = 0; // Free shipping for orders above 1500
-  } else if (hasComboItem) {
-    shipping = 50; // Special 50 shipping for offer products
-  } else {
-    // Tiered standard shipping based on total clothes quantity
-    if (totalQty === 1 || totalQty === 2) {
-      shipping = 50;
-    } else if (totalQty === 3 || totalQty === 4) {
-      shipping = 100;
-    } else if (totalQty === 5 || totalQty === 6) {
-      shipping = 120;
-    } else if (totalQty >= 7) {
-      shipping = 140;
-    }
+    shipping = 0; // Free delivery for orders above ₹1500
+  } else if (totalQty === 1) {
+    shipping = 50;
+  } else if (totalQty === 2) {
+    shipping = 60;
+  } else if (totalQty === 3) {
+    shipping = 80;
+  } else if (totalQty === 4 || totalQty === 5) {
+    shipping = 100;
+  } else if (totalQty === 6 || totalQty === 7) {
+    shipping = 120;
+  } else if (totalQty === 8 || totalQty === 9) {
+    shipping = 150;
+  } else if (totalQty === 10 || totalQty === 11) {
+    shipping = 180;
+  } else if (totalQty >= 12) {
+    shipping = 200;
   }
 
   return {

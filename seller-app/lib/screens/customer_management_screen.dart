@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../api_config.dart';
+import '../services/seller_auth_service.dart';
 import '../theme/app_theme.dart';
 import 'feedback_chat_screen.dart';
 
@@ -56,7 +57,14 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
 
   Future<void> _fetchAccounts() async {
     try {
-      final res = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/auth/accounts'));
+      final res = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/api/auth/accounts'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (res.statusCode == 200 && mounted) {
         setState(() {
           _accounts = jsonDecode(res.body) as List<dynamic>;
@@ -73,7 +81,14 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
 
   Future<void> _fetchOrders() async {
     try {
-      final res = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/orders'));
+      final res = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/api/orders'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (res.statusCode == 200 && mounted) {
         setState(() {
           _orders = jsonDecode(res.body) as List<dynamic>;
@@ -117,7 +132,14 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
 
   Future<void> _deleteAccount(String id, String username) async {
     try {
-      final res = await http.delete(Uri.parse('${ApiConfig.baseUrl}/api/auth/accounts/$id'));
+      final res = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/api/auth/accounts/$id'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (res.statusCode == 200) {
         setState(() {
           _accounts.removeWhere((a) => a['_id']?.toString() == id);
@@ -143,9 +165,13 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
     try {
       final res = await http.put(
         Uri.parse('${ApiConfig.baseUrl}/api/orders/$id/visibility'),
-        headers: {'Content-Type': 'application/json'},
+        headers: SellerAuthService.authHeaders(json: true),
         body: jsonEncode({'showOnPublicFeed': nextVisible}),
       );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (res.statusCode == 200) {
         _showSnack(
           nextVisible
@@ -168,7 +194,14 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
 
   Future<void> _deleteOrder(String id) async {
     try {
-      final res = await http.delete(Uri.parse('${ApiConfig.baseUrl}/api/orders/$id'));
+      final res = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/api/orders/$id'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (res.statusCode == 200) {
         setState(() {
           _orders.removeWhere((o) => o['_id']?.toString() == id);
@@ -184,7 +217,14 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen>
 
   Future<void> _deleteFeedback(String id) async {
     try {
-      final res = await http.delete(Uri.parse('${ApiConfig.baseUrl}/api/feedback/$id'));
+      final res = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/api/feedback/$id'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (res.statusCode == 200) {
         setState(() {
           _feedbacks.removeWhere((f) => f['_id']?.toString() == id);

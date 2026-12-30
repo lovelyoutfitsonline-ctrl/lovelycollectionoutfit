@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:intl/intl.dart';
 import '../api_config.dart';
+import '../services/seller_auth_service.dart';
 import '../theme/app_theme.dart';
 
 class AnalyticsScreen extends StatefulWidget {
@@ -30,7 +31,14 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Future<void> _fetchData() async {
     setState(() => _isLoading = true);
     try {
-      final ordersRes = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/orders'));
+      final ordersRes = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/api/orders'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (ordersRes.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       final productsRes = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/products'));
       final feedbackRes = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/feedback'));
 

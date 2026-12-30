@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../api_config.dart';
+import '../services/seller_auth_service.dart';
 import '../theme/app_theme.dart';
 
 class FeedbackChatScreen extends StatefulWidget {
@@ -61,10 +62,14 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
     try {
       final response = await http.put(
         Uri.parse('${ApiConfig.baseUrl}/api/feedback/${widget.feedbackId}/reply'),
-        headers: {'Content-Type': 'application/json'},
+        headers: SellerAuthService.authHeaders(json: true),
         body: jsonEncode({'reply': replyText}),
       );
 
+      if (response.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (response.statusCode == 200) {
         if (mounted) {
           setState(() {
@@ -97,7 +102,12 @@ class _FeedbackChatScreenState extends State<FeedbackChatScreen> {
     try {
       final response = await http.delete(
         Uri.parse('${ApiConfig.baseUrl}/api/feedback/${widget.feedbackId}'),
+        headers: SellerAuthService.authHeaders(),
       );
+      if (response.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (response.statusCode == 200 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Feedback deleted')),

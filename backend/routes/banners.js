@@ -4,20 +4,25 @@ const mongoose = require('mongoose');
 const Banner = require('../models/Banner');
 const Media = require('../models/Media');
 const { triggerDriveSync } = require('../services/driveDataSyncService');
+const { getCachedBanners, invalidateBannersCache } = require('../services/catalogCache');
+const { requireAdminAuth } = require('../middleware/adminAuth');
 
-// Get banners (active by default; pass ?all=true for seller management)
+// Get banners (active by default served from RAM cache; pass ?all=true for seller management)
 router.get('/', async (req, res) => {
   try {
-    const filter = req.query.all === 'true' ? {} : { active: true };
-    const banners = await Banner.find(filter).sort({ createdAt: -1 });
+    const includeAll = req.query.all === 'true';
+    const banners = await getCachedBanners(includeAll);
+    if (!includeAll) {
+      res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=60');
+    }
     res.json(banners);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-// Add a new banner
-router.post('/', async (req, res) => {
+// Add a new banner (Admin/Seller only)
+router.post('/', requireAdminAuth, async (req, res) => {
   if (!req.body.image) {
     return res.status(400).json({ message: 'Banner image is required.' });
   }
@@ -38,6 +43,7 @@ router.post('/', async (req, res) => {
 
   try {
     const newBanner = await banner.save();
+    invalidateBannersCache();
     if (mediaId) {
       await Media.findByIdAndUpdate(mediaId, {
         $set: { linkedEntityType: 'Banner', linkedEntityId: newBanner._id },
@@ -52,9 +58,12 @@ router.post('/', async (req, res) => {
   }
 });
 
-// Update an existing banner (image, title, subtitle, mediaId, or active status)
-router.put('/:id', async (req, res) => {
+// Update an existing banner (Admin/Seller only)
+router.put('/:id', requireAdminAuth, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid banner ID' });
+    }
     const updateData = {};
     if (req.body.title !== undefined) updateData.title = req.body.title.trim() || 'Store Banner';
     if (req.body.subtitle !== undefined) updateData.subtitle = req.body.subtitle.trim();
@@ -77,6 +86,7 @@ router.put('/:id', async (req, res) => {
     if (!updatedBanner) {
       return res.status(404).json({ message: 'Banner not found' });
     }
+    invalidateBannersCache();
 
     if (updateData.mediaId) {
       await Media.findByIdAndUpdate(updateData.mediaId, {
@@ -93,13 +103,17 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// Delete a banner
-router.delete('/:id', async (req, res) => {
+// Delete a banner (Admin/Seller only)
+router.delete('/:id', requireAdminAuth, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid banner ID' });
+    }
     const deletedBanner = await Banner.findByIdAndDelete(req.params.id);
     if (!deletedBanner) {
       return res.status(404).json({ message: 'Banner not found' });
     }
+    invalidateBannersCache();
 
     if (deletedBanner.mediaId) {
       await Media.updateOne(

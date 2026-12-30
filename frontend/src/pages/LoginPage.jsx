@@ -16,10 +16,19 @@ import {
 
 const logo = '/lovely-eagle.png';
 
+function getSafeRedirectPath(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!/^\/(?!\/)/.test(trimmed) || trimmed.includes('\\') || trimmed.includes('://')) {
+    return null;
+  }
+  return trimmed;
+}
+
 const LoginPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectParam = searchParams.get('redirect');
+  const safeRedirect = getSafeRedirectPath(searchParams.get('redirect'));
   const initialMode = searchParams.get('mode') === 'register' ? 'register' : 'login';
 
   const {
@@ -57,10 +66,10 @@ const LoginPage = () => {
   });
 
   useEffect(() => {
-    if (isAuthenticated && redirectParam) {
-      navigate(redirectParam, { replace: true });
+    if (isAuthenticated && safeRedirect) {
+      navigate(safeRedirect, { replace: true });
     }
-  }, [isAuthenticated, redirectParam, navigate]);
+  }, [isAuthenticated, safeRedirect, navigate]);
 
   useEffect(() => {
     if (user) {
@@ -101,7 +110,7 @@ const LoginPage = () => {
           password,
         });
       }
-      navigate(redirectParam || '/products', { replace: true });
+      navigate(safeRedirect || '/products', { replace: true });
     } catch (err) {
       setErrorMsg(
         err?.response?.data?.message ||
@@ -135,6 +144,27 @@ const LoginPage = () => {
     navigate('/products');
   };
 
+  const handleBack = () => {
+    const historyIdx = window.history?.state?.idx ?? 0;
+    if (!isAuthenticated && safeRedirect) {
+      if (safeRedirect === '/checkout') {
+        navigate('/cart', { replace: true });
+        return;
+      }
+      if (historyIdx > 0) {
+        navigate(-1);
+        return;
+      }
+      navigate('/products', { replace: true });
+      return;
+    }
+    if (historyIdx > 0) {
+      navigate(-1);
+    } else {
+      navigate('/products', { replace: true });
+    }
+  };
+
   const inputClass =
     'w-full h-11 px-3.5 bg-[#0B152B] border border-[#D4AF63]/35 focus:border-[#E3C070] rounded-lg outline-none text-[14px] text-[#F6F2E9] placeholder-[#7B8AA8] transition-colors';
 
@@ -154,30 +184,30 @@ const LoginPage = () => {
 
     return (
       <div className="w-full min-h-screen bg-transparent pb-24 text-[#F6F2E9]">
-        <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
-          <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => navigate(-1)}
-                className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-[#E3C070] hover:bg-[#142342] transition-colors"
-                aria-label="Go Back"
-              >
-                <FiChevronLeft className="text-xl" />
-              </button>
-              <h1 className="text-[15px] font-bold tracking-wide gold-text">
-                Account
-              </h1>
-            </div>
-            {savedNotice && (
-              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-400">
-                <FiCheck className="text-xs" />
-                Saved
-              </span>
-            )}
+      <header className="sticky top-0 z-40 bg-[#0A1326]/95 backdrop-blur-md border-b border-[#D4AF63]/30">
+        <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleBack}
+              className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-[#E3C070] hover:bg-[#142342] transition-colors"
+              aria-label="Go Back"
+            >
+              <FiChevronLeft className="text-xl" />
+            </button>
+            <h1 className="text-[15px] font-bold tracking-wide gold-text">
+              Account
+            </h1>
           </div>
-        </header>
+          {savedNotice && (
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-400">
+              <FiCheck className="text-xs" />
+              Saved
+            </span>
+          )}
+        </div>
+      </header>
 
-        <main className="max-w-lg mx-auto sm:border-x sm:border-[#D4AF63]/20 min-h-[calc(100vh-3.5rem)]">
+      <main className="max-w-lg mx-auto min-h-[calc(100vh-3.5rem)]">
           {/* Identity Masthead */}
           <section className="px-5 pt-7 pb-6 border-b border-[#D4AF63]/20">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#C8AD72]">
@@ -349,10 +379,10 @@ const LoginPage = () => {
   return (
     <div className="w-full min-h-screen bg-transparent flex flex-col text-[#F6F2E9]">
       {/* Sticky Minimal Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
+      <header className="sticky top-0 z-40 bg-[#0A1326]/95 backdrop-blur-md border-b border-[#D4AF63]/30">
         <div className="max-w-md mx-auto px-4 h-14 flex items-center gap-2">
           <button
-            onClick={() => navigate(-1)}
+            onClick={handleBack}
             className="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-[#E3C070] hover:bg-[#142342] transition-colors"
             aria-label="Go Back"
           >
@@ -385,7 +415,7 @@ const LoginPage = () => {
           </p>
         </div>
 
-        <div className="gold-card rounded-2xl p-5">
+        <div>
           {/* Flush 2-Tab Underline Switcher */}
           <div className="grid grid-cols-2 border-b border-[#D4AF63]/25 mb-5">
             <button
@@ -394,9 +424,8 @@ const LoginPage = () => {
                 setMode('login');
                 setErrorMsg('');
               }}
-              className={`pb-3 text-[13.5px] font-semibold transition-colors relative ${
-                mode === 'login' ? 'text-[#E3C070]' : 'text-[#8E9BB5] hover:text-[#F6F2E9]'
-              }`}
+              className={`pb-3 text-[13.5px] font-semibold transition-colors relative ${mode === 'login' ? 'text-[#E3C070]' : 'text-[#8E9BB5] hover:text-[#F6F2E9]'
+                }`}
             >
               Sign In
               {mode === 'login' && (
@@ -409,9 +438,8 @@ const LoginPage = () => {
                 setMode('register');
                 setErrorMsg('');
               }}
-              className={`pb-3 text-[13.5px] font-semibold transition-colors relative ${
-                mode === 'register' ? 'text-[#E3C070]' : 'text-[#8E9BB5] hover:text-[#F6F2E9]'
-              }`}
+              className={`pb-3 text-[13.5px] font-semibold transition-colors relative ${mode === 'register' ? 'text-[#E3C070]' : 'text-[#8E9BB5] hover:text-[#F6F2E9]'
+                }`}
             >
               Create Account
               {mode === 'register' && (

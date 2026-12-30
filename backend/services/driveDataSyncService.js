@@ -353,9 +353,6 @@ function buildSafeAccountSnapshot(userDoc) {
   return {
     id: String(userDoc._id || ''),
     username: userDoc.username,
-    passwordEncryption: 'AES-256-GCM (SHA-256 key)',
-    passwordSha256: userDoc.passwordHash || '',
-    passwordEncrypted: userDoc.passwordEncrypted || '',
     name: userDoc.name || userDoc.username,
     phone: userDoc.phone || '',
     address: userDoc.address || '',
@@ -855,6 +852,7 @@ function triggerCustomerAccountDeleteDriveSync(userDoc) {
 
 module.exports = {
   extractPlaceAndPincode,
+  buildSafeAccountSnapshot,
   syncProductsToDrive,
   syncBannersToDrive,
   syncCategoriesToDrive,

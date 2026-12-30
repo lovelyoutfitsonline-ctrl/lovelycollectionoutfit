@@ -241,11 +241,10 @@ const ProductDetailPage = () => {
       {/* Subtle Toast */}
       {toast.message && (
         <div
-          className={`fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg text-xs font-semibold shadow-lg flex items-center gap-2 border ${
-            toast.isWarning
-              ? 'bg-rose-950/95 border-rose-400/70 text-rose-100'
-              : 'bg-[#111E38] border-[#E3C070]/70 text-[#F6F2E9]'
-          }`}
+          className={`fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg text-xs font-semibold shadow-lg flex items-center gap-2 border ${toast.isWarning
+            ? 'bg-rose-950/95 border-rose-400/70 text-rose-100'
+            : 'bg-[#111E38] border-[#E3C070]/70 text-[#F6F2E9]'
+            }`}
         >
           {!toast.isWarning && <FiCheck className="text-[#E3C070] text-sm shrink-0" />}
           <span>{toast.message}</span>
@@ -253,7 +252,7 @@ const ProductDetailPage = () => {
       )}
 
       {/* Clean Sticky Header */}
-      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
+      <header className="sticky top-0 z-40 bg-[#0A1326]/95 backdrop-blur-md border-b border-[#D4AF63]/30">
         <div className="max-w-5xl mx-auto px-4 h-[52px] flex items-center justify-between">
           <button
             onClick={() => navigate(-1)}
@@ -474,13 +473,12 @@ const ProductDetailPage = () => {
               <button
                 disabled={isActionDisabled}
                 onClick={handleAddToBag}
-                className={`py-3 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors border ${
-                  isActionDisabled
-                    ? 'bg-rose-950/40 border-rose-500/35 text-rose-300/80 cursor-not-allowed'
-                    : atMaxStockInBag
-                      ? 'bg-[#162647] border-[#D4AF63]/60 text-[#F3D998]'
-                      : 'bg-[#111E38] border-[#E3C070] text-[#E3C070] hover:bg-[#192B4D]'
-                }`}
+                className={`py-3 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors border ${isActionDisabled
+                  ? 'bg-rose-950/40 border-rose-500/35 text-rose-300/80 cursor-not-allowed'
+                  : atMaxStockInBag
+                    ? 'bg-[#162647] border-[#D4AF63]/60 text-[#F3D998]'
+                    : 'bg-[#111E38] border-[#E3C070] text-[#E3C070] hover:bg-[#192B4D]'
+                  }`}
               >
                 <FiShoppingBag className="text-base" />
                 <span>
@@ -510,14 +508,14 @@ const ProductDetailPage = () => {
         {relatedItems.length > 0 && (
           <section className="mt-8 px-4 md:px-0 pt-6 border-t border-[#D4AF63]/25">
             <h2 className="text-sm font-bold text-[#E3C070] mb-3">You may also like</h2>
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+            <div className="flex gap-3.5 overflow-x-auto pb-2 scrollbar-hide">
               {relatedItems.map((item) => (
                 <div
                   key={item._id || item.id}
                   onClick={() => navigate(`/product/${item._id || item.id}`)}
-                  className="w-32 sm:w-40 shrink-0 cursor-pointer group gold-card rounded-xl p-1.5"
+                  className="w-32 sm:w-40 shrink-0 cursor-pointer group"
                 >
-                  <div className="w-full aspect-[3/4] rounded-lg bg-[#0D1830] overflow-hidden">
+                  <div className="w-full aspect-[3/4] rounded-xl bg-[#0D1830] border border-[#D4AF63]/25 overflow-hidden">
                     <MediaImage
                       src={item.thumbnailUrl || item.image}
                       mediaId={Array.isArray(item.mediaIds) ? item.mediaIds[0] : null}
@@ -525,10 +523,10 @@ const ProductDetailPage = () => {
                       className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                     />
                   </div>
-                  <h3 className="text-xs font-semibold text-[#F6F2E9] truncate mt-1.5 px-1">
+                  <h3 className="text-xs font-semibold text-[#F6F2E9] truncate mt-2">
                     {item.name}
                   </h3>
-                  <span className="text-xs font-bold text-[#E3C070] tabular-nums px-1">
+                  <span className="text-xs font-bold text-[#E3C070] tabular-nums">
                     ₹{item.price}
                   </span>
                 </div>
@@ -552,13 +550,12 @@ const ProductDetailPage = () => {
             <button
               disabled={isActionDisabled}
               onClick={handleAddToBag}
-              className={`flex-1 h-10 rounded-lg text-[12.5px] font-semibold flex items-center justify-center gap-1.5 border transition-colors ${
-                isActionDisabled
-                  ? 'bg-rose-950/40 border-rose-500/35 text-rose-300/80 cursor-not-allowed'
-                  : atMaxStockInBag
-                    ? 'bg-[#162647] border-[#D4AF63]/60 text-[#F3D998]'
-                    : 'bg-[#111E38] border-[#E3C070] text-[#E3C070] active:bg-[#192B4D]'
-              }`}
+              className={`flex-1 h-10 rounded-lg text-[12.5px] font-semibold flex items-center justify-center gap-1.5 border transition-colors ${isActionDisabled
+                ? 'bg-rose-950/40 border-rose-500/35 text-rose-300/80 cursor-not-allowed'
+                : atMaxStockInBag
+                  ? 'bg-[#162647] border-[#D4AF63]/60 text-[#F3D998]'
+                  : 'bg-[#111E38] border-[#E3C070] text-[#E3C070] active:bg-[#192B4D]'
+                }`}
             >
               <FiShoppingBag className="text-xs" />
               <span>

@@ -1,22 +1,65 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 
+const PBKDF2_PREFIX = 'pbkdf2_sha256:';
+const PBKDF2_ITERATIONS = 310000;
+const PBKDF2_KEYLEN = 32;
 const SHA256_PREFIX = 'sha256:';
 const ENC_PREFIX = 'aes256gcm-sha256:';
 
 /**
- * Derives a 256-bit (32-byte) encryption key using SHA-256 from server secret env var.
+ * Derives a 256-bit (32-byte) encryption key using SHA-256 strictly from server env vars.
+ * Never falls back to a hardcoded default secret.
  */
 function getSha256Key() {
-  const secret =
+  const secret = (
     process.env.PASSWORD_ENCRYPTION_KEY ||
     process.env.JWT_SECRET ||
-    'lovely_outfits_default_sha256_key';
-  return crypto.createHash('sha256').update(String(secret), 'utf8').digest();
+    ''
+  ).trim();
+  if (!secret) {
+    throw new Error('PASSWORD_ENCRYPTION_KEY or JWT_SECRET must be configured in environment variables.');
+  }
+  return crypto.createHash('sha256').update(secret, 'utf8').digest();
 }
 
 /**
- * Generates a salted SHA-256 digest: "sha256:<saltHex>:<digestHex>".
+ * Generates an OWASP-recommended salted PBKDF2-HMAC-SHA256 hash:
+ * "pbkdf2_sha256:<iterations>:<saltHex>:<derivedHex>"
+ */
+function hashPasswordPbkdf2(plainPassword) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto
+    .pbkdf2Sync(String(plainPassword), salt, PBKDF2_ITERATIONS, PBKDF2_KEYLEN, 'sha256')
+    .toString('hex');
+  return `${PBKDF2_PREFIX}${PBKDF2_ITERATIONS}:${salt}:${derived}`;
+}
+
+/**
+ * Constant-time verification against PBKDF2-HMAC-SHA256 hash.
+ */
+function verifyPasswordPbkdf2(plainPassword, storedHash) {
+  if (!storedHash || !String(storedHash).startsWith(PBKDF2_PREFIX)) return false;
+  const parts = String(storedHash).slice(PBKDF2_PREFIX.length).split(':');
+  if (parts.length !== 3) return false;
+
+  const iterations = parseInt(parts[0], 10);
+  const salt = parts[1];
+  const expectedHex = parts[2];
+  if (!iterations || iterations < 10000 || !salt || !expectedHex) return false;
+
+  const computedHex = crypto
+    .pbkdf2Sync(String(plainPassword), salt, iterations, PBKDF2_KEYLEN, 'sha256')
+    .toString('hex');
+
+  const expectedBuf = Buffer.from(expectedHex, 'hex');
+  const computedBuf = Buffer.from(computedHex, 'hex');
+  if (expectedBuf.length !== computedBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, computedBuf);
+}
+
+/**
+ * Legacy helper: generates a salted single-pass SHA-256 digest (retained only for compatibility).
  */
 function hashPasswordSha256(plainPassword) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -28,7 +71,7 @@ function hashPasswordSha256(plainPassword) {
 }
 
 /**
- * Verifies a plaintext password against a salted SHA-256 digest in constant time.
+ * Verifies a plaintext password against a legacy salted SHA-256 digest in constant time.
  */
 function verifyPasswordSha256(plainPassword, storedHash) {
   if (!storedHash || !String(storedHash).startsWith(SHA256_PREFIX)) return false;
@@ -49,8 +92,7 @@ function verifyPasswordSha256(plainPassword, storedHash) {
 }
 
 /**
- * Encrypts a password with AES-256-GCM using a SHA-256 derived 256-bit key.
- * Output format: "aes256gcm-sha256:<ivHex>:<authTagHex>:<cipherHex>"
+ * Legacy AES-256-GCM encryption helper (retained for decrypting/verifying legacy records).
  */
 function encryptPassword(plainPassword) {
   const key = getSha256Key();
@@ -64,9 +106,6 @@ function encryptPassword(plainPassword) {
   return `${ENC_PREFIX}${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
 }
 
-/**
- * Decrypts a password previously encrypted by encryptPassword() using the SHA-256 derived key.
- */
 function decryptPassword(encryptedPayload) {
   if (!encryptedPayload || !String(encryptedPayload).startsWith(ENC_PREFIX)) {
     throw new Error('Invalid encrypted password format');
@@ -89,11 +128,16 @@ function decryptPassword(encryptedPayload) {
 }
 
 /**
- * Verifies a password against SHA-256 hash, SHA-256 keyed AES-256-GCM ciphertext, or legacy bcrypt.
+ * Verifies a password against PBKDF2-HMAC-SHA256 (preferred), legacy salted SHA-256,
+ * legacy AES-256-GCM ciphertext, or legacy bcrypt.
  */
 async function verifyStoredPassword(plainPassword, { passwordHash = '', passwordEncrypted = '' } = {}) {
   const candidate = String(plainPassword || '');
   if (!candidate) return false;
+
+  if (passwordHash && String(passwordHash).startsWith(PBKDF2_PREFIX)) {
+    return verifyPasswordPbkdf2(candidate, passwordHash);
+  }
 
   if (passwordHash && String(passwordHash).startsWith(SHA256_PREFIX)) {
     return verifyPasswordSha256(candidate, passwordHash);
@@ -118,8 +162,11 @@ async function verifyStoredPassword(plainPassword, { passwordHash = '', password
 }
 
 module.exports = {
+  PBKDF2_PREFIX,
   SHA256_PREFIX,
   ENC_PREFIX,
+  hashPasswordPbkdf2,
+  verifyPasswordPbkdf2,
   hashPasswordSha256,
   verifyPasswordSha256,
   encryptPassword,

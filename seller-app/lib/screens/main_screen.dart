@@ -9,6 +9,7 @@ import 'banner_management_screen.dart';
 import 'add_product_screen.dart';
 import 'feedback_screen.dart';
 import '../api_config.dart';
+import '../services/seller_auth_service.dart';
 import '../theme/app_theme.dart';
 
 class MainScreen extends StatefulWidget {
@@ -63,10 +64,12 @@ class _MainScreenState extends State<MainScreen> {
 
   void _initSocket() {
     try {
+      final adminToken = SellerAuthService.token ?? '';
       _socket = IO.io(
         ApiConfig.baseUrl,
         IO.OptionBuilder()
             .setTransports(['websocket', 'polling'])
+            .setAuth({'token': adminToken})
             .enableAutoConnect()
             .enableReconnection()
             .build(),
@@ -81,20 +84,20 @@ class _MainScreenState extends State<MainScreen> {
       });
 
       _socket!.on('new-order', (data) {
-        debugPrint('Seller App: Real-time Order Notification Received: $data');
         if (data != null) {
           Map<String, dynamic>? order;
           if (data is String) {
             try {
               order = Map<String, dynamic>.from(jsonDecode(data));
             } catch (e) {
-              debugPrint('Error decoding JSON order data: $e');
+              debugPrint('Error decoding order notification payload.');
             }
           } else if (data is Map) {
             order = Map<String, dynamic>.from(data);
           }
 
           if (order != null) {
+            debugPrint('Seller App: New order notification received (#${order['orderId'] ?? ''}).');
             _showNewOrderNotification(order);
           }
         }

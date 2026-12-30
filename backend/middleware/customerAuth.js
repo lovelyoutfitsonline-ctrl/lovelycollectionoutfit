@@ -2,7 +2,13 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
 function getJwtSecret() {
-  return process.env.JWT_SECRET || 'lovely_outfits_default_jwt_secret';
+  const secret = (process.env.JWT_SECRET || '').trim();
+  if (!secret) {
+    const err = new Error('JWT_SECRET is not configured on the server.');
+    err.statusCode = 503;
+    throw err;
+  }
+  return secret;
 }
 
 function signCustomerToken(user) {
@@ -13,7 +19,7 @@ function signCustomerToken(user) {
       username: user.username,
     },
     getJwtSecret(),
-    { expiresIn: '30d' }
+    { expiresIn: '14d' }
   );
 }
 
@@ -25,6 +31,15 @@ function extractBearerToken(req) {
   return null;
 }
 
+function verifyAnyJwtToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  try {
+    return jwt.verify(token.trim(), getJwtSecret());
+  } catch {
+    return null;
+  }
+}
+
 async function requireCustomerAuth(req, res, next) {
   try {
     const token = extractBearerToken(req);
@@ -33,7 +48,7 @@ async function requireCustomerAuth(req, res, next) {
     }
 
     const decoded = jwt.verify(token, getJwtSecret());
-    if (!decoded || !decoded.userId) {
+    if (!decoded || !decoded.userId || (decoded.role && decoded.role !== 'customer')) {
       return res.status(401).json({ message: 'Invalid session token.' });
     }
 
@@ -45,6 +60,9 @@ async function requireCustomerAuth(req, res, next) {
     req.customer = user;
     return next();
   } catch (err) {
+    if (err && err.statusCode === 503) {
+      return res.status(503).json({ message: 'Authentication service is not configured.' });
+    }
     return res.status(401).json({ message: 'Session expired. Please sign in again.' });
   }
 }
@@ -55,7 +73,7 @@ async function optionalCustomerAuth(req, res, next) {
     if (!token) return next();
 
     const decoded = jwt.verify(token, getJwtSecret());
-    if (decoded && decoded.userId) {
+    if (decoded && decoded.userId && (!decoded.role || decoded.role === 'customer')) {
       const user = await User.findById(decoded.userId);
       if (user) {
         req.customer = user;
@@ -69,6 +87,8 @@ async function optionalCustomerAuth(req, res, next) {
 
 module.exports = {
   signCustomerToken,
+  extractBearerToken,
+  verifyAnyJwtToken,
   requireCustomerAuth,
   optionalCustomerAuth,
 };

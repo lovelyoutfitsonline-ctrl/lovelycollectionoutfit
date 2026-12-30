@@ -41,7 +41,7 @@ const ProductsPage = () => {
     searchQuery,
     setSearchQuery,
     unreadCount,
-    refetchProducts
+    loading
   } = useContext(ShopContext);
   const [activeCategory, setActiveCategory] = useState('All');
   const [toast, setToast] = useState({ message: '', isWarning: false });
@@ -70,10 +70,6 @@ const ProductsPage = () => {
 
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
   };
-
-  useEffect(() => {
-    if (refetchProducts) refetchProducts();
-  }, []);
 
   useEffect(() => {
     if (offerFilter) setActiveCategory('All');
@@ -108,11 +104,10 @@ const ProductsPage = () => {
       {/* Subtle Luxury Toast */}
       {toast.message && (
         <div
-          className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg text-xs font-semibold shadow-[0_8px_28px_rgba(0,0,0,0.5)] flex items-center gap-2 border ${
-            toast.isWarning
-              ? 'bg-rose-950/95 border-rose-400/70 text-rose-100'
-              : 'bg-[#111E38] border-[#E3C070]/70 text-[#F6F2E9]'
-          }`}
+          className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg text-xs font-semibold shadow-[0_8px_28px_rgba(0,0,0,0.5)] flex items-center gap-2 border ${toast.isWarning
+            ? 'bg-rose-950/95 border-rose-400/70 text-rose-100'
+            : 'bg-[#111E38] border-[#E3C070]/70 text-[#F6F2E9]'
+            }`}
         >
           {!toast.isWarning && <FiCheck className="text-[#E3C070] text-sm shrink-0" />}
           <span>{toast.message}</span>
@@ -261,18 +256,6 @@ const ProductsPage = () => {
 
           <div className="flex items-center gap-1 shrink-0">
             <button
-              onClick={() => setMenuOpen(true)}
-              className="relative p-2 text-[#E3C070] hover:bg-[#162647] rounded-lg transition-colors"
-              title="Menu"
-              aria-label="Open Menu"
-            >
-              <FiMenu className="text-[22px] stroke-[2.2]" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full ring-2 ring-[#0B152B]" />
-              )}
-            </button>
-
-            <button
               onClick={() => setSearchOpen((prev) => !prev)}
               className={`p-2 rounded-lg transition-colors ${searchOpen || searchQuery
                 ? 'bg-[#D4AF63]/20 text-[#F3D998]'
@@ -282,6 +265,18 @@ const ProductsPage = () => {
               aria-label="Toggle Search"
             >
               <FiSearch className="text-[20px] stroke-[2.2]" />
+            </button>
+
+            <button
+              onClick={() => setMenuOpen(true)}
+              className="relative p-2 text-[#E3C070] hover:bg-[#162647] rounded-lg transition-colors"
+              title="Menu"
+              aria-label="Open Menu"
+            >
+              <FiMenu className="text-[22px] stroke-[2.2]" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full ring-2 ring-[#0B152B]" />
+              )}
             </button>
           </div>
         </div>
@@ -425,13 +420,32 @@ const ProductsPage = () => {
                     : activeCategory}
             </h2>
             <span className="text-xs font-medium text-[#D9CFAF] tabular-nums">
-              {filteredProducts.length} {filteredProducts.length === 1 ? 'item' : 'items'}
+              {loading && products.length === 0
+                ? 'Loading...'
+                : `${filteredProducts.length} ${filteredProducts.length === 1 ? 'item' : 'items'}`}
             </span>
           </div>
 
-          {filteredProducts.length === 0 ? (
-            <div className="py-16 text-center border border-dashed border-[#D4AF63]/40 bg-[#111E38]/60 rounded-xl">
-              <p className="text-sm text-[#D9CFAF]">
+          {loading && products.length === 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+              {[0, 1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="flex flex-col gold-card rounded-xl p-2 animate-pulse"
+                >
+                  <div className="w-full aspect-[3/4] rounded-lg bg-[#162647]" />
+                  <div className="pt-2.5 px-1 pb-0.5 space-y-2">
+                    <div className="h-2.5 w-12 bg-[#162647] rounded" />
+                    <div className="h-3.5 w-3/4 bg-[#1C2E52] rounded" />
+                    <div className="h-4 w-16 bg-[#D4AF63]/30 rounded" />
+                    <div className="h-8 w-full bg-[#162647] rounded-lg mt-2" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredProducts.length === 0 ? (
+            <div className="py-16 text-center">
+              <p className="text-sm text-[#9FAAC0]">
                 {products.length === 0
                   ? 'No products available yet.'
                   : 'No products matched your filter.'}
@@ -451,7 +465,7 @@ const ProductsPage = () => {
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
-              {filteredProducts.map((item) => {
+              {filteredProducts.map((item, idx) => {
                 const isLiked = wishlist.some(
                   (p) =>
                     (item._id && p._id && p._id === item._id) ||
@@ -482,9 +496,9 @@ const ProductsPage = () => {
                         src={item.thumbnailUrl || item.image}
                         mediaId={Array.isArray(item.mediaIds) ? item.mediaIds[0] : null}
                         alt={item.name}
-                        className={`w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 cursor-pointer ${
-                          outOfStock ? 'opacity-55 grayscale-[30%]' : ''
-                        }`}
+                        eager={idx < 4}
+                        className={`w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 cursor-pointer ${outOfStock ? 'opacity-55 grayscale-[30%]' : ''
+                          }`}
                         onClick={() => navigate(`/product/${item._id || item.id}`)}
                       />
 
@@ -581,11 +595,10 @@ const ProductsPage = () => {
                           const res = addToCart({ ...item, selectedSize: firstSize });
                           showToast(res?.message || 'Added to bag', !res?.ok);
                         }}
-                        className={`mt-2.5 w-full py-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
-                          outOfStock
-                            ? 'border-rose-500/35 bg-rose-950/40 text-rose-300/80 cursor-not-allowed'
-                            : 'border-[#D4AF63]/70 hover:bg-[#E3C070] hover:text-[#0A1326] text-[#E3C070]'
-                        }`}
+                        className={`mt-2.5 w-full py-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${outOfStock
+                          ? 'border-rose-500/35 bg-rose-950/40 text-rose-300/80 cursor-not-allowed'
+                          : 'border-[#D4AF63]/70 hover:bg-[#E3C070] hover:text-[#0A1326] text-[#E3C070]'
+                          }`}
                       >
                         <FiShoppingBag className="text-xs stroke-[2.2]" />
                         <span>{outOfStock ? 'Out of Stock' : 'Add to Bag'}</span>

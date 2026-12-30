@@ -32,8 +32,8 @@ const WishlistPage = () => {
         </div>
       )}
 
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
+      {/* Sticky Minimal Top Bar */}
+      <header className="sticky top-0 z-40 bg-[#0A1326]/95 backdrop-blur-md border-b border-[#D4AF63]/30">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <button
@@ -43,23 +43,23 @@ const WishlistPage = () => {
             >
               <FiChevronLeft className="text-xl" />
             </button>
-            <h1 className="text-[16px] font-bold gold-text tracking-wide">Wishlist</h1>
+            <h1 className="text-[15px] font-bold gold-text tracking-wide">Wishlist</h1>
           </div>
           <div className="flex items-center gap-2.5">
             {isAuthenticated && user?.username && (
-              <span className="text-[11px] font-mono font-semibold text-[#C8AD72]">@{user.username}</span>
+              <span className="text-[11px] font-mono font-medium text-[#C8AD72]">@{user.username}</span>
             )}
             {wishlist.length > 0 && (
-              <span className="text-xs font-semibold text-[#E3C070] tabular-nums">{wishlist.length} saved</span>
+              <span className="text-xs font-medium text-[#E3C070] tabular-nums">{wishlist.length} saved</span>
             )}
           </div>
         </div>
       </header>
 
       {!isAuthenticated && (
-        <div className="border-b border-[#D4AF63]/25 bg-[#0D1A33]/80">
+        <div className="border-b border-[#D4AF63]/20">
           <div className="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
-            <p className="text-[12px] text-[#C8D0E0]">
+            <p className="text-[12px] text-[#A8B4CA]">
               Sign in to keep your liked items saved to your account.
             </p>
             <button
@@ -72,25 +72,23 @@ const WishlistPage = () => {
         </div>
       )}
 
-      <div className="max-w-5xl mx-auto px-4 pt-5">
+      <main className="max-w-5xl mx-auto px-4 pt-5">
         {wishlist.length === 0 ? (
-          <div className="flex flex-col items-center justify-center pt-20 text-center">
-            <div className="w-14 h-14 rounded-full bg-[#111E38] border border-[#D4AF63]/40 flex items-center justify-center mb-4">
-              <FiHeart className="text-2xl text-[#E3C070]" />
-            </div>
-            <h2 className="text-base font-bold text-[#F6F2E9] mb-1">Nothing saved yet</h2>
-            <p className="text-sm text-[#9FAAC0] max-w-xs mb-6">
+          <div className="flex flex-col items-center justify-center pt-24 text-center">
+            <FiHeart className="text-3xl text-[#C8AD72] mb-3" />
+            <h2 className="text-[16px] font-semibold text-[#F6F2E9] mb-1">Nothing saved yet</h2>
+            <p className="text-[13px] text-[#9FAAC0] max-w-xs leading-relaxed mb-6">
               Tap the heart icon on styles you like to find them easily later.
             </p>
             <button
               onClick={() => navigate('/products')}
-              className="gold-btn px-6 py-3 rounded-lg text-sm font-bold transition-all"
+              className="gold-btn px-6 py-3 rounded-xl text-sm font-bold transition-all"
             >
               Explore Collection
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3.5 gap-y-6">
             {wishlist.map((item) => {
               const targetId = String(item._id || item.id || item.productId || '');
               const liveProduct =
@@ -99,8 +97,8 @@ const WishlistPage = () => {
               const firstSize = getFirstAvailableSize(liveProduct);
 
               return (
-                <article key={targetId} className="group gold-card rounded-2xl p-2 flex flex-col">
-                  <div className="w-full aspect-[3/4] rounded-xl bg-[#0D1830] relative overflow-hidden">
+                <article key={targetId} className="group flex flex-col">
+                  <div className="w-full aspect-[3/4] rounded-xl bg-[#0D1830] border border-[#D4AF63]/25 relative overflow-hidden">
                     <MediaImage
                       src={item.thumbnailUrl || item.image}
                       mediaId={Array.isArray(item.mediaIds) ? item.mediaIds[0] : null}
@@ -122,25 +120,25 @@ const WishlistPage = () => {
                     )}
                     <button
                       onClick={() => toggleWishlist(item)}
-                      className="absolute top-2 right-2 w-8 h-8 rounded-full bg-[#0A1326]/85 border border-[#D4AF63]/75 backdrop-blur-sm flex items-center justify-center hover:bg-[#111E38] transition-colors z-10"
+                      className="absolute top-2 right-2 w-8 h-8 rounded-full bg-[#0A1326]/85 border border-[#D4AF63]/65 backdrop-blur-sm flex items-center justify-center hover:bg-[#111E38] transition-colors z-10"
                       aria-label="Remove from wishlist"
                     >
                       <FiHeart className="text-rose-400 fill-rose-400 text-sm" />
                     </button>
                   </div>
 
-                  <div className="pt-2.5 px-1 pb-1 flex flex-col flex-grow justify-between">
+                  <div className="pt-2.5 flex flex-col flex-grow justify-between">
                     <div
                       className="cursor-pointer"
                       onClick={() => navigate(`/product/${targetId}`)}
                     >
                       {item.category && (
-                        <p className="text-[11px] text-[#9FAAC0] font-medium">{item.category}</p>
+                        <p className="text-[11px] text-[#8E9BB5] font-medium">{item.category}</p>
                       )}
-                      <h3 className="text-[13px] font-semibold text-[#F6F2E9] truncate mt-0.5">
+                      <h3 className="text-[13.5px] font-semibold text-[#F6F2E9] truncate mt-0.5">
                         {item.name}
                       </h3>
-                      <span className="text-[15px] font-bold text-[#E3C070] mt-1 block">
+                      <span className="text-[15px] font-bold text-[#E3C070] mt-1 block tabular-nums">
                         ₹{item.price}
                       </span>
                     </div>
@@ -151,10 +149,10 @@ const WishlistPage = () => {
                         const res = addToCart({ ...liveProduct, selectedSize: firstSize });
                         showToast(res?.message || 'Added to bag', !res?.ok);
                       }}
-                      className={`mt-2.5 w-full py-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                      className={`mt-2.5 w-full py-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                         outOfStock
                           ? 'border-rose-500/35 bg-rose-950/40 text-rose-300/80 cursor-not-allowed'
-                          : 'border-[#D4AF63]/60 bg-[#0D1A33] hover:bg-[#E3C070] hover:text-[#0A1326] text-[#F3D998]'
+                          : 'border-[#D4AF63]/55 hover:bg-[#E3C070] hover:text-[#0A1326] text-[#F3D998]'
                       }`}
                     >
                       <FiShoppingBag className="text-xs" />
@@ -166,7 +164,7 @@ const WishlistPage = () => {
             })}
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 };

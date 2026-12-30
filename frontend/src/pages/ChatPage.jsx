@@ -99,7 +99,7 @@ const ChatPage = () => {
   return (
     <div className="w-full h-screen bg-transparent flex flex-col overflow-hidden text-[#F6F2E9]">
       {/* Header */}
-      <header className="bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45 px-4 h-14 flex items-center justify-between flex-shrink-0 z-10">
+      <header className="bg-[#0A1326]/95 backdrop-blur-md border-b border-[#D4AF63]/30 px-4 h-14 flex items-center justify-between flex-shrink-0 z-10">
         <div className="flex items-center gap-2 min-w-0">
           <button
             onClick={() => navigate('/orders')}

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -8,7 +9,10 @@ import 'add_product_screen.dart';
 import 'orders_screen.dart';
 import 'main_screen.dart';
 import 'customer_management_screen.dart';
+import 'seller_login_screen.dart';
 import '../api_config.dart';
+import '../services/catalog_cache_service.dart';
+import '../services/seller_auth_service.dart';
 import '../theme/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -35,7 +39,31 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _fetchData();
+    // Instant 0ms render from in-memory / disk catalog cache while live refresh runs silently
+    if (CatalogCacheService.hasCachedData) {
+      _products = List<dynamic>.from(CatalogCacheService.products);
+      _banners = List<dynamic>.from(CatalogCacheService.banners);
+      _categoryItems = List<Map<String, String>>.from(CatalogCacheService.categoryItems);
+      _isLoading = false;
+      _startBannerTimer();
+    }
+    _hydrateAndRefresh();
+  }
+
+  Future<void> _hydrateAndRefresh() async {
+    if (!CatalogCacheService.hasCachedData) {
+      await CatalogCacheService.loadFromDisk();
+      if (mounted && CatalogCacheService.hasCachedData) {
+        setState(() {
+          _products = List<dynamic>.from(CatalogCacheService.products);
+          _banners = List<dynamic>.from(CatalogCacheService.banners);
+          _categoryItems = List<Map<String, String>>.from(CatalogCacheService.categoryItems);
+          _isLoading = false;
+        });
+        _startBannerTimer();
+      }
+    }
+    await _fetchData();
   }
 
   @override
@@ -61,40 +89,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _fetchData() async {
     try {
-      final results = await Future.wait([
-        http.get(Uri.parse('${ApiConfig.baseUrl}/api/categories')),
-        http.get(Uri.parse('${ApiConfig.baseUrl}/api/products')),
-        http.get(Uri.parse('${ApiConfig.baseUrl}/api/banners')),
-      ]);
-
-      final catRes = results[0];
-      final prodRes = results[1];
-      final bannerRes = results[2];
-
-      if (catRes.statusCode == 200 && prodRes.statusCode == 200) {
-        final List<dynamic> catData = jsonDecode(catRes.body);
-        final List<dynamic> bannerData =
-            bannerRes.statusCode == 200 ? jsonDecode(bannerRes.body) : [];
-        if (mounted) {
-          setState(() {
-            _categoryItems = [
-              {'name': 'All', 'image': ''},
-              ...catData.map((c) => {
-                    'name': (c['name'] ?? '').toString(),
-                    'image': (c['image'] ?? '').toString(),
-                  }),
-            ];
-            _products = jsonDecode(prodRes.body);
-            _banners = bannerData.where((b) => b['active'] != false).toList();
+      final updated = await CatalogCacheService.refreshFromServer();
+      if (mounted) {
+        setState(() {
+          if (updated || CatalogCacheService.hasCachedData) {
+            _categoryItems = List<Map<String, String>>.from(CatalogCacheService.categoryItems);
+            _products = List<dynamic>.from(CatalogCacheService.products);
+            _banners = List<dynamic>.from(CatalogCacheService.banners);
             if (_currentBannerIndex >= _banners.length) {
               _currentBannerIndex = 0;
             }
-            _isLoading = false;
-          });
-          _startBannerTimer();
-        }
-      } else if (mounted) {
-        setState(() => _isLoading = false);
+          }
+          _isLoading = false;
+        });
+        _startBannerTimer();
       }
     } catch (e) {
       debugPrint('Error fetching data: $e');
@@ -106,7 +114,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _deleteProduct(String id) async {
     try {
-      final res = await http.delete(Uri.parse('${ApiConfig.baseUrl}/api/products/$id'));
+      final res = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/api/products/$id'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (res.statusCode == 200) {
         _fetchData();
       }
@@ -117,7 +132,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _deleteCategory(String name) async {
     try {
-      final res = await http.delete(Uri.parse('${ApiConfig.baseUrl}/api/categories/$name'));
+      final res = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/api/categories/${Uri.encodeComponent(name)}'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (res.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return;
+      }
       if (res.statusCode == 200) {
         if (_activeCategory == name && mounted) {
           setState(() {
@@ -129,6 +151,41 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       debugPrint('Error deleting category: $e');
     }
+  }
+
+  void _confirmSignOut() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out'),
+        content: const Text(
+          'Sign out of Partner Studio on this device?',
+          style: TextStyle(color: AppColors.inkSecondary, fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.inkSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await SellerAuthService.logout();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const SellerLoginScreen()),
+                (route) => false,
+              );
+            },
+            style: AppTheme.goldButtonStyle(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              radius: 8,
+            ),
+            child: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showDeleteCategoryDialog(String categoryName) {
@@ -339,7 +396,12 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: const Icon(Icons.notifications_none_rounded, color: AppColors.gold, size: 22),
           tooltip: 'Notifications',
         ),
-        const SizedBox(width: 6),
+        IconButton(
+          onPressed: _confirmSignOut,
+          icon: const Icon(Icons.logout_rounded, color: AppColors.goldMuted, size: 20),
+          tooltip: 'Sign Out',
+        ),
+        const SizedBox(width: 4),
       ],
     );
   }
@@ -367,10 +429,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   itemBuilder: (context, index) {
                     final imgUrl = resolveMediaUrl(_banners[index]['image']?.toString());
                     return imgUrl.isNotEmpty
-                        ? Image.network(
-                            imgUrl,
+                        ? CachedNetworkImage(
+                            imageUrl: imgUrl,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
+                            fadeInDuration: const Duration(milliseconds: 120),
+                            placeholder: (_, __) => Container(color: AppColors.surfaceSubtle),
+                            errorWidget: (_, __, ___) => Container(
                               color: AppColors.surfaceSubtle,
                               child: const Center(
                                 child: Icon(Icons.image_outlined, color: AppColors.goldMuted),
@@ -485,10 +549,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                   )
                                 : imageUrl.isNotEmpty
-                                    ? Image.network(
-                                        imageUrl,
+                                    ? CachedNetworkImage(
+                                        imageUrl: imageUrl,
                                         fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => Container(
+                                        fadeInDuration: const Duration(milliseconds: 120),
+                                        placeholder: (_, __) => Container(color: AppColors.surface),
+                                        errorWidget: (_, __, ___) => Container(
                                           color: AppColors.surface,
                                           alignment: Alignment.center,
                                           child: Text(
@@ -658,10 +724,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   Container(
                     color: AppColors.navyHeader,
                     child: imageUrl.isNotEmpty
-                        ? Image.network(
-                            imageUrl,
+                        ? CachedNetworkImage(
+                            imageUrl: imageUrl,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Center(
+                            fadeInDuration: const Duration(milliseconds: 120),
+                            placeholder: (_, __) => Container(color: AppColors.surfaceSubtle),
+                            errorWidget: (_, __, ___) => const Center(
                               child: Icon(Icons.image_outlined, color: AppColors.goldMuted, size: 28),
                             ),
                           )
@@ -1049,7 +1117,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<List<dynamic>> _fetchRecentOrdersForNotifications() async {
     try {
-      final response = await http.get(Uri.parse('${ApiConfig.baseUrl}/api/orders'));
+      final response = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/api/orders'),
+        headers: SellerAuthService.authHeaders(),
+      );
+      if (response.statusCode == 401 && mounted) {
+        await SellerAuthService.handleUnauthorized(context);
+        return [];
+      }
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
       }

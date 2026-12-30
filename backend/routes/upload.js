@@ -1,28 +1,21 @@
 const express = require('express');
 const router = express.Router();
-const multer = require('multer');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const { isGoogleDriveConfigured } = require('../config/googleDrive');
 const { processAndStoreFile } = require('../controllers/mediaController');
+const { requireAdminAuth } = require('../middleware/adminAuth');
+const { mediaUploadLimiter } = require('../middleware/rateLimitMiddleware');
 const { uploadSingleMiddleware, uploadMultipleMiddleware } = require('../middleware/uploadMiddleware');
+const { safeUnlink } = require('../services/imageProcessor');
+const { sendSafeServerError } = require('../middleware/securityMiddleware');
 
 // Local fallback directory (used only when Google Drive credentials are not yet configured)
 const uploadDir = path.join(__dirname, '..', 'uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
-
-const localStorage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, uploadDir);
-  },
-  filename: function (req, file, cb) {
-    cb(null, Date.now() + path.extname(file.originalname));
-  },
-});
-
-const localUpload = multer({ storage: localStorage });
 
 function buildLocalUrl(req, filename) {
   const rawProto = req.headers['x-forwarded-proto'] || req.protocol;
@@ -31,54 +24,63 @@ function buildLocalUrl(req, filename) {
   return `${protocol}://${host}/uploads/${filename}`;
 }
 
-// Legacy single-file upload endpoint — routes to Google Drive when configured
-router.post('/', (req, res, next) => {
-  if (isGoogleDriveConfigured()) {
-    return uploadSingleMiddleware(req, res, async () => {
-      if (!req.file) {
-        return res.status(400).json({ message: 'No file uploaded.' });
-      }
-      try {
-        const { media } = await processAndStoreFile(req.file, req);
-        return res.status(201).json({
-          imageUrl: media.mediaUrl,
-          mediaUrl: media.mediaUrl,
-          driveFileId: media.driveFileId,
-          mediaId: media._id,
-          media,
-        });
-      } catch (err) {
-        console.error('[LEGACY UPLOAD -> DRIVE ERROR]', err);
-        return res.status(err.statusCode || 502).json({ message: err.message });
-      }
-    });
+function moveValidatedTempToLocalUploads(file) {
+  const ext = path
+    .extname(file.originalname || file.filename || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9.]/g, '');
+  const safeName = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
+  const targetPath = path.join(uploadDir, safeName);
+  fs.copyFileSync(file.path, targetPath);
+  safeUnlink(file.path);
+  return safeName;
+}
+
+// Legacy single-file upload endpoint — Admin only, strictly validated, routes to Google Drive when configured
+router.post('/', mediaUploadLimiter, requireAdminAuth, uploadSingleMiddleware, async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ message: 'No file uploaded.' });
   }
 
-  return localUpload.fields([
-    { name: 'image', maxCount: 1 },
-    { name: 'video', maxCount: 1 },
-    { name: 'file', maxCount: 1 },
-  ])(req, res, (err) => {
-    if (err) return res.status(400).json({ message: err.message });
-    const uploaded =
-      (req.files?.image && req.files.image[0]) ||
-      (req.files?.video && req.files.video[0]) ||
-      (req.files?.file && req.files.file[0]) ||
-      null;
-    if (!uploaded) return res.status(400).json({ message: 'No file uploaded.' });
-    const imageUrl = buildLocalUrl(req, uploaded.filename);
+  if (isGoogleDriveConfigured()) {
+    try {
+      const { media } = await processAndStoreFile(req.file, req);
+      return res.status(201).json({
+        imageUrl: media.mediaUrl,
+        mediaUrl: media.mediaUrl,
+        driveFileId: media.driveFileId,
+        mediaId: media._id,
+        media,
+      });
+    } catch (err) {
+      console.error('[LEGACY UPLOAD -> DRIVE ERROR]', err);
+      return sendSafeServerError(res, err, 'Failed to upload media to cloud storage.');
+    }
+  }
+
+  try {
+    const filename = moveValidatedTempToLocalUploads(req.file);
+    const imageUrl = buildLocalUrl(req, filename);
     return res.status(201).json({ imageUrl, mediaUrl: imageUrl });
-  });
+  } catch (err) {
+    safeUnlink(req.file.path);
+    return sendSafeServerError(res, err, 'Failed to store uploaded file.');
+  }
 });
 
-// Legacy multiple-file upload endpoint — routes to Google Drive when configured
-router.post('/multiple', (req, res) => {
-  if (isGoogleDriveConfigured()) {
-    return uploadMultipleMiddleware(req, res, async () => {
-      const files = Array.isArray(req.files) ? req.files : [];
-      if (files.length === 0) {
-        return res.status(400).json({ message: 'No files uploaded.' });
-      }
+// Legacy multiple-file upload endpoint — Admin only, strictly validated, routes to Google Drive when configured
+router.post(
+  '/multiple',
+  mediaUploadLimiter,
+  requireAdminAuth,
+  uploadMultipleMiddleware,
+  async (req, res) => {
+    const files = Array.isArray(req.files) ? req.files : [];
+    if (files.length === 0) {
+      return res.status(400).json({ message: 'No files uploaded.' });
+    }
+
+    if (isGoogleDriveConfigured()) {
       try {
         const mediaItems = [];
         for (const file of files) {
@@ -91,19 +93,21 @@ router.post('/multiple', (req, res) => {
         });
       } catch (err) {
         console.error('[LEGACY MULTI UPLOAD -> DRIVE ERROR]', err);
-        return res.status(err.statusCode || 502).json({ message: err.message });
+        return sendSafeServerError(res, err, 'Failed to upload media to cloud storage.');
       }
-    });
-  }
-
-  return localUpload.array('images', 10)(req, res, (err) => {
-    if (err) return res.status(400).json({ message: err.message });
-    if (!req.files || req.files.length === 0) {
-      return res.status(400).json({ message: 'No files uploaded.' });
     }
-    const imageUrls = req.files.map((file) => buildLocalUrl(req, file.filename));
-    return res.status(201).json({ imageUrls });
-  });
-});
+
+    try {
+      const imageUrls = files.map((file) => {
+        const filename = moveValidatedTempToLocalUploads(file);
+        return buildLocalUrl(req, filename);
+      });
+      return res.status(201).json({ imageUrls });
+    } catch (err) {
+      for (const file of files) safeUnlink(file.path);
+      return sendSafeServerError(res, err, 'Failed to store uploaded files.');
+    }
+  }
+);
 
 module.exports = router;

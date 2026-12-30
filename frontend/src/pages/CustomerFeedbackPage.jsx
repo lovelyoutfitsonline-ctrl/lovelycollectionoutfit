@@ -170,7 +170,7 @@ const CustomerFeedbackPage = () => {
   return (
     <div className="w-full min-h-screen bg-transparent pb-28 flex flex-col text-[#F6F2E9]">
       {/* Clean Sticky Header */}
-      <header className="sticky top-0 z-40 bg-[#0B152B]/95 backdrop-blur-md border-b border-[#D4AF63]/45">
+      <header className="sticky top-0 z-40 bg-[#0A1326]/95 backdrop-blur-md border-b border-[#D4AF63]/30">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <button
@@ -181,10 +181,10 @@ const CustomerFeedbackPage = () => {
               <FiChevronLeft className="text-xl" />
             </button>
             <div>
-              <h1 className="text-[16px] font-bold gold-text leading-tight tracking-wide">
+              <h1 className="text-[15px] font-bold gold-text leading-tight tracking-wide">
                 Customer Feedback
               </h1>
-              <p className="text-[11px] font-semibold text-[#C8AD72] leading-tight">
+              <p className="text-[11px] font-medium text-[#8E9BB5] leading-tight">
                 {feedbackList.length} {feedbackList.length === 1 ? 'message' : 'messages'}
               </p>
             </div>
@@ -233,9 +233,8 @@ const CustomerFeedbackPage = () => {
 
                   <div className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
                     <div
-                      className={`flex items-end gap-2 max-w-[85%] ${
-                        mine ? 'flex-row-reverse' : 'flex-row'
-                      }`}
+                      className={`flex items-end gap-2 max-w-[85%] ${mine ? 'flex-row-reverse' : 'flex-row'
+                        }`}
                     >
                       {!mine && (
                         <div className="w-7 h-7 rounded-full bg-[#111E38] border border-[#D4AF63]/45 text-[#E3C070] text-[10px] font-bold flex items-center justify-center shrink-0 mb-0.5">
@@ -244,18 +243,16 @@ const CustomerFeedbackPage = () => {
                       )}
 
                       <div
-                        className={`px-3.5 py-2.5 rounded-2xl ${
-                          mine
-                            ? 'bg-[#192D56] border border-[#E3C070]/65 text-[#F6F2E9] rounded-br-sm shadow-[0_6px_18px_rgba(3,8,20,0.45)]'
-                            : 'bg-[#111E38] text-[#F6F2E9] border border-[#D4AF63]/30 rounded-bl-sm'
-                        }`}
+                        className={`px-3.5 py-2.5 rounded-2xl ${mine
+                          ? 'bg-[#192D56] border border-[#E3C070]/65 text-[#F6F2E9] rounded-br-sm shadow-[0_6px_18px_rgba(3,8,20,0.45)]'
+                          : 'bg-[#111E38] text-[#F6F2E9] border border-[#D4AF63]/30 rounded-bl-sm'
+                          }`}
                       >
                         {/* Sender Name + Compact Stars */}
                         <div className="flex items-center justify-between gap-3 mb-1">
                           <span
-                            className={`text-[11px] font-semibold ${
-                              mine ? 'text-[#F3D998]' : 'text-[#C8AD72]'
-                            }`}
+                            className={`text-[11px] font-semibold ${mine ? 'text-[#F3D998]' : 'text-[#C8AD72]'
+                              }`}
                           >
                             {mine ? `${name} (You)` : name}
                           </span>
@@ -263,11 +260,10 @@ const CustomerFeedbackPage = () => {
                             {[1, 2, 3, 4, 5].map((s) => (
                               <FiStar
                                 key={s}
-                                className={`text-[10px] ${
-                                  s <= itemRating
-                                    ? 'fill-[#E3C070] text-[#E3C070]'
-                                    : 'text-[#394B70]'
-                                }`}
+                                className={`text-[10px] ${s <= itemRating
+                                  ? 'fill-[#E3C070] text-[#E3C070]'
+                                  : 'text-[#394B70]'
+                                  }`}
                               />
                             ))}
                           </span>
@@ -365,9 +361,8 @@ const CustomerFeedbackPage = () => {
                     aria-label={`${star} stars`}
                   >
                     <FiStar
-                      className={`text-base ${
-                        star <= rating ? 'fill-[#E3C070] text-[#E3C070]' : 'text-[#394B70]'
-                      }`}
+                      className={`text-base ${star <= rating ? 'fill-[#E3C070] text-[#E3C070]' : 'text-[#394B70]'
+                        }`}
                     />
                   </button>
                 ))}

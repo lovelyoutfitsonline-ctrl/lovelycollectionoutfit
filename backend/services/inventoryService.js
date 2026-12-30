@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const { triggerProductDriveSync } = require('./driveDataSyncService');
+const { invalidateProductsCache } = require('./catalogCache');
 
 function normalizeSizeKey(value) {
   return String(value || '').trim().toLowerCase();
@@ -193,6 +194,7 @@ async function releaseReservedStock(reservedItems) {
         { _id: item.productId, 'sizes.size': item.size },
         { $inc: { 'sizes.$.stock': item.quantity } }
       );
+      invalidateProductsCache();
     } catch (rollbackErr) {
       console.error(
         `[INVENTORY ROLLBACK ERROR] Failed to restore ${item.quantity}x ${item.productId} (${item.size}):`,
@@ -279,6 +281,7 @@ async function reserveStockAtomically(rawItems) {
 
     reserved.push(item);
     updatedProductsMap.set(String(updatedDoc._id), updatedDoc);
+    invalidateProductsCache();
   }
 
   return {
