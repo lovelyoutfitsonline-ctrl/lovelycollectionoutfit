@@ -12,7 +12,8 @@ const globalApiLimiter = rateLimit({
     req.path === '/health' ||
     req.path === '/webhook' ||
     req.path === '/payments/webhook' ||
-    req.path.endsWith('/stream'),
+    req.path.endsWith('/stream') ||
+    req.path.endsWith('/zoom'),
   message: {
     success: false,
     code: 'RATE_LIMITED',

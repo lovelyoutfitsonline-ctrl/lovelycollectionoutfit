@@ -1,4 +1,10 @@
 const mongoose = require('mongoose');
+let sharp = null;
+try {
+  sharp = require('sharp');
+} catch (_) {
+  sharp = null;
+}
 const Media = require('../models/Media');
 const Product = require('../models/Product');
 const Banner = require('../models/Banner');
@@ -431,6 +437,154 @@ async function streamMediaById(req, res) {
   }
 }
 
+// Bounded in-memory LRU cache of raw source image buffers for instant region zoom & upscaling
+const ZOOM_SOURCE_CACHE = new Map();
+const ZOOM_SOURCE_CACHE_MAX = 20;
+const ZOOM_SOURCE_CACHE_TTL_MS = 10 * 60 * 1000;
+
+async function readStreamToBuffer(stream, maxBytes = 25 * 1024 * 1024) {
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of stream) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > maxBytes) {
+      throw new Error('Source image exceeds zoom processing size limit.');
+    }
+    chunks.push(buf);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function getCachedSourceImageBuffer(media) {
+  const key = String(media.driveFileId || media._id);
+  const cached = ZOOM_SOURCE_CACHE.get(key);
+  if (cached && Date.now() < cached.expiresAt) {
+    // Refresh LRU order
+    ZOOM_SOURCE_CACHE.delete(key);
+    ZOOM_SOURCE_CACHE.set(key, cached);
+    return cached.buffer;
+  }
+
+  const storage = getStorageProvider(media.provider);
+  const { stream } = await storage.getFileStream(media.driveFileId, null);
+  const buffer = await readStreamToBuffer(stream);
+
+  ZOOM_SOURCE_CACHE.set(key, {
+    buffer,
+    expiresAt: Date.now() + ZOOM_SOURCE_CACHE_TTL_MS,
+  });
+
+  while (ZOOM_SOURCE_CACHE.size > ZOOM_SOURCE_CACHE_MAX) {
+    const oldestKey = ZOOM_SOURCE_CACHE.keys().next().value;
+    ZOOM_SOURCE_CACHE.delete(oldestKey);
+  }
+
+  return buffer;
+}
+
+/**
+ * High-resolution zoomed region crop + Lanczos3 super-resolution upscaling & color-accurate
+ * fabric/texture detail enhancement.
+ * GET /api/media/:id/zoom?x=0..1&y=0..1&w=0.1..1&h=0.1..1&scale=1.5..4
+ */
+async function zoomEnhanceMediaById(req, res) {
+  try {
+    if (!sharp) {
+      return res.status(503).json({
+        success: false,
+        message: 'Image enhancement engine is unavailable.',
+      });
+    }
+
+    const rawId = String(req.params.id || '').trim();
+    let media = null;
+    if (mongoose.Types.ObjectId.isValid(rawId)) {
+      media = await Media.findById(rawId).lean();
+    } else if (/^[a-zA-Z0-9_-]{10,80}$/.test(rawId)) {
+      media = await Media.findOne({ driveFileId: rawId }).lean();
+    } else {
+      return res.status(400).json({ success: false, message: 'Invalid media identifier.' });
+    }
+
+    if (!media) {
+      return res.status(404).json({ success: false, message: 'Media not found.' });
+    }
+    if (media.isPublic === false && !isAdminRequest(req)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: private media requires admin access.',
+      });
+    }
+    if (!String(media.mimeType || '').startsWith('image/')) {
+      return res.status(400).json({ success: false, message: 'Zoom enhancement is only supported for images.' });
+    }
+
+    const nx = Math.max(0, Math.min(0.95, Number(req.query.x) || 0));
+    const ny = Math.max(0, Math.min(0.95, Number(req.query.y) || 0));
+    const nw = Math.max(0.08, Math.min(1 - nx, Number(req.query.w) || 1));
+    const nh = Math.max(0.08, Math.min(1 - ny, Number(req.query.h) || 1));
+    const requestedScale = Math.max(1, Math.min(4, Number(req.query.scale) || 2));
+
+    const sourceBuffer = await getCachedSourceImageBuffer(media);
+
+    // Normalize orientation once and inspect real dimensions
+    const oriented = sharp(sourceBuffer).rotate();
+    const meta = await oriented.metadata();
+    const srcW = meta.width || 0;
+    const srcH = meta.height || 0;
+    if (srcW < 16 || srcH < 16) {
+      return res.status(400).json({ success: false, message: 'Source image dimensions are too small.' });
+    }
+
+    const left = Math.max(0, Math.min(srcW - 1, Math.floor(nx * srcW)));
+    const top = Math.max(0, Math.min(srcH - 1, Math.floor(ny * srcH)));
+    const cropW = Math.max(16, Math.min(srcW - left, Math.ceil(nw * srcW)));
+    const cropH = Math.max(16, Math.min(srcH - top, Math.ceil(nh * srcH)));
+
+    // Upscale selected region with Lanczos3 + edge-aware texture sharpening while preserving exact sRGB color fidelity
+    const targetWidth = Math.min(
+      1600,
+      Math.max(960, cropW, Math.round(cropW * Math.min(3.5, requestedScale)))
+    );
+    const sigma = requestedScale >= 2.6 ? 1.25 : 1.0;
+
+    const enhancedBuffer = await sharp(sourceBuffer)
+      .rotate()
+      .extract({ left, top, width: cropW, height: cropH })
+      .resize({
+        width: targetWidth,
+        kernel: sharp.kernel.lanczos3,
+        withoutEnlargement: false,
+      })
+      .sharpen({
+        sigma,
+        m1: 0.6,
+        m2: 2.2,
+        x1: 2,
+        y2: 10,
+        y3: 18,
+      })
+      .toColorspace('srgb')
+      .webp({ quality: 92, smartSubsample: false })
+      .toBuffer();
+
+    res.status(200);
+    res.setHeader('Content-Type', 'image/webp');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader(
+      'Cache-Control',
+      media.isPublic === false
+        ? 'private, no-store'
+        : 'public, max-age=86400, stale-while-revalidate=604800'
+    );
+    return res.send(enhancedBuffer);
+  } catch (err) {
+    console.error('[MEDIA ZOOM ENHANCE ERROR]', err.message);
+    return sendSafeServerError(res, err, 'Failed to generate high-resolution zoomed view.');
+  }
+}
+
 async function replaceMedia(req, res) {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     if (req.file?.path) safeUnlink(req.file.path);
@@ -675,6 +829,7 @@ module.exports = {
   listMedia,
   getMediaById,
   streamMediaById,
+  zoomEnhanceMediaById,
   replaceMedia,
   deleteMedia,
   getSiteAssets,

@@ -13,11 +13,27 @@ const FALLBACK_SVG =
     '</svg>'
   );
 
-export function normalizeMediaUrl(url) {
+export function normalizeMediaUrl(url, { highRes = false } = {}) {
   if (!url || typeof url !== 'string') return '';
   if (url.startsWith('data:')) return url;
   if (url.startsWith('/api/media/')) return `${BACKEND_URL}${url}`;
-  return url.replace(/http:\/\/localhost:5000|http:\/\/127\.0\.0\.1:5000/g, BACKEND_URL);
+  let resolved = url.replace(/http:\/\/localhost:5000|http:\/\/127\.0\.0\.1:5000/g, BACKEND_URL);
+
+  // Google's bare lh3.googleusercontent.com/d/<fileId> defaults to a small ~512px image.
+  // Append =s0 (original full resolution) when highRes is requested for sharp zooming.
+  if (highRes && /^https:\/\/lh3\.googleusercontent\.com\/d\/[a-zA-Z0-9_-]+$/.test(resolved)) {
+    resolved = `${resolved}=s0`;
+  }
+  return resolved;
+}
+
+export function extractDriveFileId(url) {
+  if (!url || typeof url !== 'string') return null;
+  const lh3 = url.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (lh3) return lh3[1];
+  const driveId = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (driveId) return driveId[1];
+  return null;
 }
 
 const MediaImage = ({
@@ -27,8 +43,9 @@ const MediaImage = ({
   className = '',
   onClick,
   eager = false,
+  highRes = false,
 }) => {
-  const normalizedPrimary = normalizeMediaUrl(src);
+  const normalizedPrimary = normalizeMediaUrl(src, { highRes });
   const streamFallback = mediaId ? `${API_BASE_URL}/media/${mediaId}/stream` : null;
 
   const [currentSrc, setCurrentSrc] = useState(normalizedPrimary || streamFallback || FALLBACK_SVG);

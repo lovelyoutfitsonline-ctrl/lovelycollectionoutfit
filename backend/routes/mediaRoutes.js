@@ -9,6 +9,7 @@ const {
   listMedia,
   getMediaById,
   streamMediaById,
+  zoomEnhanceMediaById,
   replaceMedia,
   deleteMedia,
   getSiteAssets,
@@ -39,6 +40,9 @@ router.get('/', listMedia);
 
 // Stream file directly from Google Drive (supports HTTP Range for videos + CORS-safe fallback for images)
 router.get('/:id/stream', streamMediaById);
+
+// High-resolution zoomed region crop + Lanczos3 upscaling & color-accurate detail enhancement
+router.get('/:id/zoom', zoomEnhanceMediaById);
 
 // Get single media metadata record
 router.get('/:id', getMediaById);

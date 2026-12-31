@@ -13,6 +13,7 @@ import { FaWhatsapp } from 'react-icons/fa';
 import { ShopContext } from '../context/ShopContext';
 import { AuthContext } from '../context/AuthContext';
 import MediaImage, { normalizeMediaUrl } from '../components/MediaImage';
+import ZoomableProductImage from '../components/ZoomableProductImage';
 
 const formatSizeLabel = (rawSize) => {
   if (!rawSize) return '';
@@ -303,12 +304,12 @@ const ProductDetailPage = () => {
                   className="w-full h-full object-contain bg-black"
                 />
               ) : (
-                <MediaImage
-                  src={mediaSlides[activeImageIndex]?.url || product.image}
-                  mediaId={mediaSlides[activeImageIndex]?.mediaId || null}
-                  alt={`${product.name} - View ${activeImageIndex + 1}`}
+                <ZoomableProductImage
+                  slides={mediaSlides}
+                  activeIndex={activeImageIndex}
+                  onChangeIndex={setActiveImageIndex}
+                  productName={product.name}
                   eager={activeImageIndex === 0}
-                  className="w-full h-full object-contain md:object-cover select-none"
                 />
               )}
 

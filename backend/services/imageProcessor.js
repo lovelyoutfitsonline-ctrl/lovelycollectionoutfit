@@ -71,9 +71,9 @@ async function processUploadedMedia({ filePath, originalName, mimeType, mediaTyp
     };
   }
 
-  // Determine sensible max dimensions based on mediaType
-  const maxWidth = mediaType === 'banner' ? 1920 : mediaType === 'logo' ? 800 : 1400;
-  const quality = mediaType === 'banner' ? 84 : 80;
+  // Preserve high resolution for crisp product pinch-to-zoom detail inspection
+  const maxWidth = mediaType === 'banner' ? 1920 : mediaType === 'logo' ? 800 : 2048;
+  const quality = mediaType === 'banner' ? 85 : 86;
 
   const webpFileName = `${baseName}-${stamp}.webp`;
   const webpPath = path.join(tmpDir, webpFileName);
