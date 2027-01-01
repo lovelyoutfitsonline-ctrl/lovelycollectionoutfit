@@ -16,6 +16,7 @@ import CheckoutPage from './pages/CheckoutPage'
 import NotificationsPage from './pages/NotificationsPage'
 import OffersPage from './pages/OffersPage'
 import AboutPage from './pages/AboutPage'
+import CustomerSupportPage from './pages/CustomerSupportPage'
 import AdminMediaPage from './pages/AdminMediaPage'
 import CustomerFeedbackPage from './pages/CustomerFeedbackPage'
 import CustomerOrdersFeedPage from './pages/CustomerOrdersFeedPage'
@@ -52,6 +53,7 @@ function App() {
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/support" element={<CustomerSupportPage />} />
               <Route path="/feedback" element={<CustomerFeedbackPage />} />
               <Route path="/customer-orders" element={<CustomerOrdersFeedPage />} />
               <Route path="/admin" element={<AdminMediaPage />} />

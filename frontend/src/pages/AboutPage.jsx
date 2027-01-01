@@ -5,24 +5,31 @@ import {
   FiChevronRight,
   FiArrowUpRight,
   FiPhone,
+  FiMail,
   FiCopy,
-  FiCheck
+  FiCheck,
+  FiHeadphones
 } from 'react-icons/fi';
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa';
 
 const PHONE_RAW = '9150446886';
 const PHONE_DISPLAY = '91504 46886';
+const SUPPORT_PHONE_RAW = '9095000200';
+const SUPPORT_PHONE_DISPLAY = '90950 00200';
+const EMAIL_ADDRESS = 'lovelyoutfitsonline@gmail.com';
+const INSTAGRAM_URL =
+  'https://www.instagram.com/lovelyonline.in?utm_source=qr&evlk=dWxrenNldWIyYXI1';
 const logo = '/lovely-eagle.png';
 
 const AboutPage = () => {
   const navigate = useNavigate();
-  const [copied, setCopied] = useState(false);
+  const [copiedField, setCopiedField] = useState('');
 
-  const handleCopyPhone = async () => {
+  const handleCopy = async (text, field) => {
     try {
-      await navigator.clipboard.writeText(PHONE_RAW);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(''), 1800);
     } catch {
       // Fallback ignored on non-clipboard contexts
     }
@@ -143,7 +150,7 @@ const AboutPage = () => {
 
           <div className="grid grid-cols-2 gap-2.5 mt-4">
             <a
-              href={`https://wa.me/91${PHONE_RAW}`}
+              href={`https://wa.me/91${SUPPORT_PHONE_RAW}`}
               target="_blank"
               rel="noopener noreferrer"
               className="h-11 rounded-xl gold-btn text-[13px] font-bold flex items-center justify-center gap-2 transition-all"
@@ -152,40 +159,100 @@ const AboutPage = () => {
               <span>WhatsApp</span>
             </a>
             <a
-              href={`tel:${PHONE_RAW}`}
+              href={`tel:${SUPPORT_PHONE_RAW}`}
               className="h-11 rounded-xl bg-[#111E38] border border-[#D4AF63]/55 hover:border-[#E3C070] text-[#F3D998] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               <FiPhone className="text-sm text-[#E3C070]" />
-              <span>Call Store</span>
+              <span>Call Support</span>
             </a>
           </div>
 
-          {/* Direct Phone Number Row with Copy Action */}
-          <div className="mt-4 pt-3.5 border-t border-[#D4AF63]/20 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] text-[#9FAAC0]">Contact & WhatsApp Number</p>
-              <p className="text-[15px] font-bold text-[#F3D998] tabular-nums tracking-tight mt-0.5">
-                +91 {PHONE_DISPLAY}
-              </p>
+          {/* Direct Phone & Email Rows with Copy Actions */}
+          <div className="mt-4 divide-y divide-[#D4AF63]/20 border-t border-[#D4AF63]/20">
+            <div className="py-3.5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] text-[#9FAAC0]">Customer Support & WhatsApp Chat</p>
+                <p className="text-[15px] font-bold text-[#F3D998] tabular-nums tracking-tight mt-0.5">
+                  +91 {SUPPORT_PHONE_DISPLAY}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopy(SUPPORT_PHONE_RAW, 'support')}
+                className="h-8 px-3 rounded-lg bg-[#111E38] border border-[#D4AF63]/45 hover:border-[#E3C070] text-[12px] font-semibold text-[#F3D998] flex items-center gap-1.5 transition-colors shrink-0"
+                aria-label="Copy support number"
+              >
+                {copiedField === 'support' ? (
+                  <>
+                    <FiCheck className="text-xs text-emerald-400" />
+                    <span className="text-emerald-300">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <FiCopy className="text-xs text-[#E3C070]" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleCopyPhone}
-              className="h-8 px-3 rounded-lg bg-[#111E38] border border-[#D4AF63]/45 hover:border-[#E3C070] text-[12px] font-semibold text-[#F3D998] flex items-center gap-1.5 transition-colors"
-              aria-label="Copy phone number"
-            >
-              {copied ? (
-                <>
-                  <FiCheck className="text-xs text-emerald-400" />
-                  <span className="text-emerald-300">Copied</span>
-                </>
-              ) : (
-                <>
-                  <FiCopy className="text-xs text-[#E3C070]" />
-                  <span>Copy</span>
-                </>
-              )}
-            </button>
+
+            <div className="py-3.5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] text-[#9FAAC0]">Store Contact Number</p>
+                <p className="text-[15px] font-bold text-[#F3D998] tabular-nums tracking-tight mt-0.5">
+                  +91 {PHONE_DISPLAY}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopy(PHONE_RAW, 'phone')}
+                className="h-8 px-3 rounded-lg bg-[#111E38] border border-[#D4AF63]/45 hover:border-[#E3C070] text-[12px] font-semibold text-[#F3D998] flex items-center gap-1.5 transition-colors shrink-0"
+                aria-label="Copy phone number"
+              >
+                {copiedField === 'phone' ? (
+                  <>
+                    <FiCheck className="text-xs text-emerald-400" />
+                    <span className="text-emerald-300">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <FiCopy className="text-xs text-[#E3C070]" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="py-3.5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#9FAAC0]">Email Support</p>
+                <a
+                  href={`mailto:${EMAIL_ADDRESS}`}
+                  className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#F3D998] hover:text-[#E3C070] transition-colors mt-0.5 break-all"
+                >
+                  <FiMail className="text-sm text-[#E3C070] shrink-0" />
+                  <span>{EMAIL_ADDRESS}</span>
+                </a>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopy(EMAIL_ADDRESS, 'email')}
+                className="h-8 px-3 rounded-lg bg-[#111E38] border border-[#D4AF63]/45 hover:border-[#E3C070] text-[12px] font-semibold text-[#F3D998] flex items-center gap-1.5 transition-colors shrink-0"
+                aria-label="Copy email address"
+              >
+                {copiedField === 'email' ? (
+                  <>
+                    <FiCheck className="text-xs text-emerald-400" />
+                    <span className="text-emerald-300">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <FiCopy className="text-xs text-[#E3C070]" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </section>
 
@@ -212,20 +279,31 @@ const AboutPage = () => {
             </a>
 
             <a
-              href="https://www.instagram.com/lovely_mens_collection?igsh=MWpoMnVlczRyOHE2Nw=="
+              href={INSTAGRAM_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="px-5 py-3.5 flex items-center justify-between hover:bg-[#111E38]/70 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <FaInstagram className="text-[17px] text-[#E3C070] shrink-0" />
+                <FaInstagram className="text-[20px] text-pink-400 shrink-0" />
                 <div className="flex items-baseline gap-2">
                   <span className="text-[14px] font-semibold text-[#F6F2E9]">Instagram</span>
-                  <span className="text-[12px] text-[#9FAAC0]">@lovely_mens_collection</span>
+                  <span className="text-[12px] text-[#9FAAC0]">@lovelyonline.in</span>
                 </div>
               </div>
               <FiArrowUpRight className="text-[#C8AD72] text-base" />
             </a>
+
+            <button
+              onClick={() => navigate('/support')}
+              className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-[#111E38]/70 transition-colors text-left"
+            >
+              <div className="flex items-center gap-3">
+                <FiHeadphones className="text-[17px] text-[#E3C070] shrink-0" />
+                <span className="text-[14px] font-semibold text-[#F6F2E9]">Customer Support</span>
+              </div>
+              <FiChevronRight className="text-[#C8AD72] text-base" />
+            </button>
 
             <button
               onClick={() => navigate('/terms')}

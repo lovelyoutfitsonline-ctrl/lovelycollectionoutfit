@@ -12,7 +12,8 @@ import {
   FiInfo,
   FiMessageSquare,
   FiPackage,
-  FiUser
+  FiUser,
+  FiHeadphones
 } from 'react-icons/fi';
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa';
 import { ShopContext } from '../context/ShopContext';
@@ -121,7 +122,7 @@ const ProductsPage = () => {
           onClick={() => setMenuOpen(false)}
         >
           <div
-            className="w-64 max-w-[75vw] h-full bg-[#0B152B]/80 backdrop-blur-2xl border-l border-[#D4AF63]/45 shadow-[-10px_0_36px_rgba(0,0,0,0.45)] flex flex-col p-6"
+            className="w-64 max-w-[75vw] h-full overflow-y-auto bg-[#0B152B]/80 backdrop-blur-2xl border-l border-[#D4AF63]/45 shadow-[-10px_0_36px_rgba(0,0,0,0.45)] flex flex-col p-6"
             style={{ WebkitBackdropFilter: 'blur(24px)' }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -199,7 +200,7 @@ const ProductsPage = () => {
               </a>
 
               <a
-                href="https://www.instagram.com/lovely_mens_collection?igsh=MWpoMnVlczRyOHE2Nw=="
+                href="https://www.instagram.com/lovelyonline.in?utm_source=qr&evlk=dWxrenNldWIyYXI1"
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMenuOpen(false)}
@@ -208,6 +209,17 @@ const ProductsPage = () => {
                 <FaInstagram className="text-[22px] text-pink-400" />
                 <span className="text-[15px] font-semibold text-[#F6F2E9]">Instagram</span>
               </a>
+
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/support');
+                }}
+                className="w-full flex items-center gap-4 px-3.5 py-3 rounded-xl hover:bg-[#D4AF63]/12 transition-colors text-left"
+              >
+                <FiHeadphones className="text-[21px] text-[#E3C070] stroke-[2.2] shrink-0" />
+                <span className="text-[15px] font-semibold text-[#F6F2E9]">Customer Support</span>
+              </button>
 
               <button
                 onClick={() => {
